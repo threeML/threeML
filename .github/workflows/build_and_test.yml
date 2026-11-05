@@ -62,7 +62,8 @@ jobs:
                   fi
                   
                   pip install --upgrade flake8 coverage pytest-cov 
-                  pip install ultranest autoemcee zeus-mcmc
+
+                  pip install ultranest autoemcee zeus-mcmc pocomc
 
                   pip install -e .
               env:
@@ -105,6 +106,8 @@ jobs:
 
                   # install astromodels dev directly without cloning
                   pip install git+https://github.com/threeML/astromodels.git@dev
+
+                  pip install ultranest autoemcee zeus-mcmc pocomc
                   pip install --upgrade flake8 coverage pytest-cov 
 
                   pip install -e .
