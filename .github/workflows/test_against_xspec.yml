@@ -95,7 +95,7 @@ jobs:
                       tar -xzf heasoft-src.tar.gz;
                       ls heasoft*;
                       echo "compiling xspec";
-                      sudo apt-get install -y gfortran build-essential cmake liblapack3 liblapack-dev libatlas3-base libatlas-base-dev libblas3 libblas-dev libreadline-dev libx11-dev libxt-dev;
+                      sudo apt-get install -y gfortran build-essential cmake liblapack3 liblapack-dev libblas3 libblas-dev libreadline-dev libx11-dev libxt-dev;
                       XSPEC_BUILD_DIR=`ls -d heasoft-*/BUILD_DIR`;
                       pushd $XSPEC_BUILD_DIR;
                       mkdir -p ~/xspec_home/xspec-install/;
