@@ -1,5 +1,5 @@
 import logging
-
+import time
 import warnings
 
 import astropy
@@ -9,6 +9,7 @@ from astropy.coordinates import SkyCoord
 from astropy.coordinates.name_resolve import get_icrs_coordinates
 from astroquery.vo_conesearch import conesearch
 from astroquery.vo_conesearch.exceptions import VOSError
+from astropy.io.votable.exceptions import W25
 
 # from astropy.vo.client.vos_catalog import VOSCatalog
 from astroquery.vo_conesearch.vos_catalog import VOSCatalog
@@ -23,13 +24,26 @@ class ConeSearchFailed(RuntimeError):
     pass
 
 
+# Message used by astroquery when the service answered with an empty table
+_EMPTY_RESULT_MESSAGE = "returned 0 result"
+
+
 class VirtualObservatoryCatalog(object):
+    # Number of attempts and base wait (seconds) for cone searches failing
+    # because the VO service could not be reached
+    _n_attempts = 3
+    _retry_wait = 5.0
+
     def __init__(self, name, url, description):
         self.catalog = VOSCatalog.create(name, url, description=description)
 
         self._get_vo_table_from_source()
 
         self._last_query_results = None
+
+        # Center of the last cone search
+        self._ra = None
+        self._dec = None
 
     def search_around_source(self, source=None, radius=None, **kwargs):
         """Search for sources around the named source. The coordinates of the
@@ -82,64 +96,105 @@ class VirtualObservatoryCatalog(object):
                 "continue."
             )
 
-        with warnings.catch_warnings():
-            # Ignore all warnings, which are many from the conesearch module
+        votable = self._run_conesearch(skycoord, radius)
 
-            warnings.simplefilter("ignore")
+        # Save coordinates of center of cone search
+        self._ra = ra
+        self._dec = dec
 
-            try:
-                votable = conesearch.conesearch(
-                    skycoord,
-                    radius,
-                    catalog_db=self.catalog,
-                    verb=3,
-                    verbose=True,
-                    cache=False,
+        table = votable
+        # Workaround to comply with newer versions of astroquery
+        if isinstance(votable, astropy.io.votable.tree.Table):
+            table = votable.to_table()
+
+        if table is None:
+            log.error("Your search returned nothing")
+
+            return None
+
+        table.convert_bytestring_to_unicode()
+
+        pandas_df = table.to_pandas().set_index("name").sort_values("Search_Offset")
+
+        str_df = pandas_df.select_dtypes([object])
+
+        for col in str_df:
+            pandas_df[col] = str_df[col]
+
+        self._last_query_results = pandas_df
+
+        out = self.apply_format(table)
+
+        # This is needed to avoid strange errors
+        del votable
+        del table
+
+        return out
+
+    def _run_conesearch(self, skycoord, radius):
+        """Run the astroquery cone search, retrying on transient failures.
+
+        astroquery catches any exception raised while contacting the service,
+        turns it into a W25 warning and returns None, which makes a network
+        failure indistinguishable from an empty search. Here the warnings are
+        recorded instead of discarded, so that an empty region (the service
+        answered with 0 results) returns None, while a failure to contact the
+        service is retried and finally raised as ConeSearchFailed with the
+        real reason.
+
+        :param skycoord: center of the cone
+        :param radius: radius in degrees
+        :return: the astroquery result, or None if the region is empty
+        """
+
+        reasons = []
+
+        for attempt in range(1, self._n_attempts + 1):
+            with warnings.catch_warnings(record=True) as caught:
+                # Record all warnings, which are many from the conesearch module
+                warnings.simplefilter("always")
+
+                try:
+                    votable = conesearch.conesearch(
+                        skycoord,
+                        radius,
+                        catalog_db=self.catalog,
+                        verb=3,
+                        verbose=True,
+                        cache=False,
+                    )
+
+                except VOSError as exc:  # pragma: no cover
+                    votable = None
+                    reasons = [str(exc)]
+
+                else:
+                    reasons = [
+                        str(w.message)
+                        for w in caught
+                        if isinstance(w.message, W25)
+                    ]
+
+            if votable is not None:
+                return votable
+
+            if not reasons or all(
+                _EMPTY_RESULT_MESSAGE in reason for reason in reasons
+            ):
+                # The service answered, the region is just empty
+                return None
+
+            if attempt < self._n_attempts:
+                log.warning(
+                    f"Cone search failed (attempt {attempt}/{self._n_attempts}),"
+                    f" retrying in {self._retry_wait:.0f} s. Reason: {reasons[-1]}"
                 )
+                time.sleep(self._retry_wait * attempt)
 
-            except VOSError as exc:  # Pragma: no cover
-                # Download failed
-
-                raise ConeSearchFailed("Cone search failed. Reason: %s" % exc.message)
-
-            else:
-                # Download successful
-                table = votable
-                # Workaround to comply with newer versions of astroquery
-                if isinstance(votable, astropy.io.votable.tree.Table):
-                    table = votable.to_table()
-
-                if table is None:
-                    log.error("Your search returned nothing")
-
-                    return None
-
-                table.convert_bytestring_to_unicode()
-
-                pandas_df = (
-                    table.to_pandas().set_index("name").sort_values("Search_Offset")
-                )
-
-                str_df = pandas_df.select_dtypes([object])
-
-                for col in str_df:
-                    pandas_df[col] = str_df[col]
-
-                self._last_query_results = pandas_df
-
-                out = self.apply_format(table)
-
-                # This is needed to avoid strange errors
-                del votable
-                del table
-
-                # Save coordinates of center of cone search
-                self._ra = ra
-                self._dec = dec
-
-                # Make a DataFrame with the name of the source as index
-
-                return out
+        raise ConeSearchFailed(
+            f"Cone search failed after {self._n_attempts} attempts. "
+            f"Reason: {reasons[-1]}"
+        )
 
     @property
     def ra_center(self):
