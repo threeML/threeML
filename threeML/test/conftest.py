@@ -1,11 +1,14 @@
+import functools
 import signal
 import subprocess
 import time
+import urllib.error
 from pathlib import Path
 
 import numba as nb
 import numpy as np
 import pytest
+import requests
 from astromodels import (
     Blackbody,
     Gaussian,
@@ -18,6 +21,7 @@ from astromodels import (
 )
 
 from threeML.bayesian.bayesian_analysis import BayesianAnalysis
+from threeML.catalogs.VirtualObservatoryCatalog import ConeSearchFailed
 from threeML.classicMLE.joint_likelihood import JointLikelihood
 from threeML.data_list import DataList
 from threeML.io.package_data import get_path_of_data_dir
@@ -25,6 +29,7 @@ from threeML.plugins.OGIPLike import OGIPLike
 from threeML.plugins.PhotometryLike import PhotometryLike
 from threeML.plugins.UnbinnedPoissonLike import EventObservation
 from threeML.plugins.XYLike import XYLike
+from threeML.utils.fermi_relative_mission_time import XTimeQueryFailed
 from threeML.utils.numba_utils import VectorFloat64
 from threeML.utils.photometry import (
     PhotometericObservation,
@@ -32,6 +37,39 @@ from threeML.utils.photometry import (
 )
 
 np.random.seed(12345)
+
+# Errors meaning that a remote service (HEASARC, Sesame, ...) could not be
+# reached or answered with an error, as opposed to a bug in threeML.
+# http.client.RemoteDisconnected is a subclass of ConnectionError.
+NETWORK_ERRORS = (
+    ConeSearchFailed,
+    XTimeQueryFailed,
+    requests.exceptions.ConnectionError,
+    requests.exceptions.Timeout,
+    urllib.error.URLError,
+    ConnectionError,
+    TimeoutError,
+)
+
+
+def skip_on_network_error(test_function):
+    """Decorator turning a failure to reach a remote service into a skip.
+
+    Tests that depend on HEASARC and similar services fail randomly when the
+    service is overloaded (for instance by the many parallel CI jobs). With
+    this decorator such failures show up as skipped tests, with the reason,
+    while any other exception still fails the test.
+    """
+
+    @functools.wraps(test_function)
+    def wrapper(*args, **kwargs):
+        try:
+            return test_function(*args, **kwargs)
+
+        except NETWORK_ERRORS as exc:
+            pytest.skip(f"Remote service unavailable: {type(exc).__name__}: {exc}")
+
+    return wrapper
 
 # Set up an ipyparallel cluster for the tests to use
 

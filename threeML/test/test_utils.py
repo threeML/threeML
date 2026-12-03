@@ -2,7 +2,10 @@ from threeML.utils.fermi_relative_mission_time import (
     compute_fermi_relative_mission_times,
 )
 
+from .conftest import skip_on_network_error
 
+
+@skip_on_network_error
 def test_fermi_relative_mission_times():
     res = compute_fermi_relative_mission_times(0)
     assert res is None
