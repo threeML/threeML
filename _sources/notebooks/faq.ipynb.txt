@@ -2,7 +2,7 @@
  "cells": [
   {
    "cell_type": "markdown",
-   "id": "e5a7239d",
+   "id": "f6cd2e16",
    "metadata": {},
    "source": [
     "## What happens to the model/function during a fit?\n",
@@ -14,13 +14,13 @@
   {
    "cell_type": "code",
    "execution_count": 1,
-   "id": "17fcc2a1",
+   "id": "0e62fc18",
    "metadata": {
     "execution": {
-     "iopub.execute_input": "2026-12-03T19:06:38.423514Z",
-     "iopub.status.busy": "2026-12-03T19:06:38.423413Z",
-     "iopub.status.idle": "2026-12-03T19:06:41.675985Z",
-     "shell.execute_reply": "2026-12-03T19:06:41.675299Z"
+     "iopub.execute_input": "2026-12-03T19:14:38.787333Z",
+     "iopub.status.busy": "2026-12-03T19:14:38.787202Z",
+     "iopub.status.idle": "2026-12-03T19:14:42.550724Z",
+     "shell.execute_reply": "2026-12-03T19:14:42.549999Z"
     },
     "lines_to_next_cell": 2
    },
@@ -50,13 +50,13 @@
   {
    "cell_type": "code",
    "execution_count": 2,
-   "id": "c0c2f5e8",
+   "id": "4235d738",
    "metadata": {
     "execution": {
-     "iopub.execute_input": "2026-12-03T19:06:41.677553Z",
-     "iopub.status.busy": "2026-12-03T19:06:41.677157Z",
-     "iopub.status.idle": "2026-12-03T19:06:43.238449Z",
-     "shell.execute_reply": "2026-12-03T19:06:43.237976Z"
+     "iopub.execute_input": "2026-12-03T19:14:42.552508Z",
+     "iopub.status.busy": "2026-12-03T19:14:42.552027Z",
+     "iopub.status.idle": "2026-12-03T19:14:44.277662Z",
+     "shell.execute_reply": "2026-12-03T19:14:44.277060Z"
     }
    },
    "outputs": [
@@ -117,12 +117,12 @@
        "  <tbody>\n",
        "    <tr>\n",
        "      <th>source.spectrum.main.Powerlaw.K</th>\n",
-       "      <td>(9.59 +/- 0.27) x 10^-1</td>\n",
+       "      <td>(9.76 -0.27 +0.28) x 10^-1</td>\n",
        "      <td>1 / (keV s cm2)</td>\n",
        "    </tr>\n",
        "    <tr>\n",
        "      <th>source.spectrum.main.Powerlaw.index</th>\n",
-       "      <td>-1.479 +/- 0.010</td>\n",
+       "      <td>-1.491 +/- 0.010</td>\n",
        "      <td></td>\n",
        "    </tr>\n",
        "  </tbody>\n",
@@ -130,10 +130,15 @@
        "</div>"
       ],
       "text/plain": [
-       "                                                      result             unit\n",
-       "parameter                                                                    \n",
-       "source.spectrum.main.Powerlaw.K      (9.59 +/- 0.27) x 10^-1  1 / (keV s cm2)\n",
-       "source.spectrum.main.Powerlaw.index         -1.479 +/- 0.010                 "
+       "                                                         result  \\\n",
+       "parameter                                                         \n",
+       "source.spectrum.main.Powerlaw.K      (9.76 -0.27 +0.28) x 10^-1   \n",
+       "source.spectrum.main.Powerlaw.index            -1.491 +/- 0.010   \n",
+       "\n",
+       "                                                unit  \n",
+       "parameter                                             \n",
+       "source.spectrum.main.Powerlaw.K      1 / (keV s cm2)  \n",
+       "source.spectrum.main.Powerlaw.index                   "
       ]
      },
      "metadata": {},
@@ -159,14 +164,14 @@
     {
      "data": {
       "text/html": [
-       "<div><table id=\"table124606057379984\">\n",
-       "<tr><td>1.00</td><td>-0.87</td></tr>\n",
-       "<tr><td>-0.87</td><td>1.00</td></tr>\n",
+       "<div><table id=\"table124648528332992\">\n",
+       "<tr><td>1.00</td><td>-0.86</td></tr>\n",
+       "<tr><td>-0.86</td><td>1.00</td></tr>\n",
        "</table></div>"
       ],
       "text/plain": [
-       " 1.00 -0.87\n",
-       "-0.87  1.00"
+       " 1.00 -0.86\n",
+       "-0.86  1.00"
       ]
      },
      "metadata": {},
@@ -216,11 +221,11 @@
        "  <tbody>\n",
        "    <tr>\n",
        "      <th>data</th>\n",
-       "      <td>25.959232</td>\n",
+       "      <td>24.312826</td>\n",
        "    </tr>\n",
        "    <tr>\n",
        "      <th>total</th>\n",
-       "      <td>25.959232</td>\n",
+       "      <td>24.312826</td>\n",
        "    </tr>\n",
        "  </tbody>\n",
        "</table>\n",
@@ -228,8 +233,8 @@
       ],
       "text/plain": [
        "       -log(likelihood)\n",
-       "data          25.959232\n",
-       "total         25.959232"
+       "data          24.312826\n",
+       "total         24.312826"
       ]
      },
      "metadata": {},
@@ -279,11 +284,11 @@
        "  <tbody>\n",
        "    <tr>\n",
        "      <th>AIC</th>\n",
-       "      <td>56.173784</td>\n",
+       "      <td>52.880972</td>\n",
        "    </tr>\n",
        "    <tr>\n",
        "      <th>BIC</th>\n",
-       "      <td>59.742511</td>\n",
+       "      <td>56.449699</td>\n",
        "    </tr>\n",
        "  </tbody>\n",
        "</table>\n",
@@ -291,8 +296,8 @@
       ],
       "text/plain": [
        "     statistical measures\n",
-       "AIC             56.173784\n",
-       "BIC             59.742511"
+       "AIC             52.880972\n",
+       "BIC             56.449699"
       ]
      },
      "metadata": {},
@@ -303,7 +308,7 @@
      "output_type": "stream",
      "text": [
       "power law index after fit:\n",
-      "Parameter index = -1.4792054424139716 []\n",
+      "Parameter index = -1.4906324386089533 []\n",
       "(min_value = -10.0, max_value = 10.0, delta = 0.20099999999999998, free = True)\n"
      ]
     }
@@ -336,7 +341,7 @@
   },
   {
    "cell_type": "markdown",
-   "id": "60365fb5",
+   "id": "0afc00ea",
    "metadata": {},
    "source": [
     "After a fit, the fitted result are stored in an AnalysisResults object so that if the fit function's values are further modified, the best fit parameters can still be recovered."
@@ -344,7 +349,7 @@
   },
   {
    "cell_type": "markdown",
-   "id": "07d56ee0",
+   "id": "d9a2fd21",
    "metadata": {},
    "source": [
     "## Why does my plugin not return a get_log_like()?\n",
@@ -354,7 +359,7 @@
   },
   {
    "cell_type": "markdown",
-   "id": "dd30c2d4",
+   "id": "94a23dc4",
    "metadata": {},
    "source": [
     "## Why did my plugin lose its model?\n",
