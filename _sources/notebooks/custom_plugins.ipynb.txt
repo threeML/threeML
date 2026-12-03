@@ -2,7 +2,7 @@
  "cells": [
   {
    "cell_type": "markdown",
-   "id": "1aba2c8c",
+   "id": "2f2649a1",
    "metadata": {},
    "source": [
     "# Building Custom Plugins\n"
@@ -11,13 +11,13 @@
   {
    "cell_type": "code",
    "execution_count": 1,
-   "id": "d8cd7d81",
+   "id": "37ae7c25",
    "metadata": {
     "execution": {
-     "iopub.execute_input": "2026-10-22T22:27:24.522658Z",
-     "iopub.status.busy": "2026-10-22T22:27:24.522490Z",
-     "iopub.status.idle": "2026-10-22T22:27:24.582124Z",
-     "shell.execute_reply": "2026-10-22T22:27:24.581166Z"
+     "iopub.execute_input": "2026-12-03T19:06:32.863770Z",
+     "iopub.status.busy": "2026-12-03T19:06:32.863673Z",
+     "iopub.status.idle": "2026-12-03T19:06:32.909058Z",
+     "shell.execute_reply": "2026-12-03T19:06:32.908502Z"
     },
     "lines_to_next_cell": 2
    },
@@ -44,7 +44,7 @@
   },
   {
    "cell_type": "markdown",
-   "id": "0ffd4ad1",
+   "id": "287c77c4",
    "metadata": {},
    "source": [
     "The 3ML instrument/data philosophy focuses on the abstraction of the data to likelihood interface. Rather than placing square pegs in round holes by enforcing a common, restrictive data format, 3ML provides an interface that takes a model and returns the likelhood value of that model with its current parameter values.\n",
@@ -58,7 +58,7 @@
   },
   {
    "cell_type": "markdown",
-   "id": "8f007433",
+   "id": "e70fbf08",
    "metadata": {},
    "source": [
     "## The PluginPrototype class\n",
@@ -68,7 +68,7 @@
   },
   {
    "cell_type": "markdown",
-   "id": "36d4c8ec",
+   "id": "6aee7057",
    "metadata": {},
    "source": [
     "```\n",
@@ -228,7 +228,7 @@
   },
   {
    "cell_type": "markdown",
-   "id": "38d7ab3d",
+   "id": "e0a9d7be",
    "metadata": {},
    "source": [
     "### Unique Properties\n",
@@ -253,13 +253,13 @@
   {
    "cell_type": "code",
    "execution_count": 2,
-   "id": "8bb3351e",
+   "id": "df550251",
    "metadata": {
     "execution": {
-     "iopub.execute_input": "2026-10-22T22:27:24.583743Z",
-     "iopub.status.busy": "2026-10-22T22:27:24.583549Z",
-     "iopub.status.idle": "2026-10-22T22:27:28.904525Z",
-     "shell.execute_reply": "2026-10-22T22:27:28.903650Z"
+     "iopub.execute_input": "2026-12-03T19:06:32.910574Z",
+     "iopub.status.busy": "2026-12-03T19:06:32.910386Z",
+     "iopub.status.idle": "2026-12-03T19:06:36.047988Z",
+     "shell.execute_reply": "2026-12-03T19:06:36.047405Z"
     }
    },
    "outputs": [],
@@ -270,7 +270,7 @@
   },
   {
    "cell_type": "markdown",
-   "id": "be184793",
+   "id": "4c0be63c",
    "metadata": {
     "lines_to_next_cell": 2
    },
@@ -281,13 +281,13 @@
   {
    "cell_type": "code",
    "execution_count": 3,
-   "id": "740dc716",
+   "id": "d64c0f65",
    "metadata": {
     "execution": {
-     "iopub.execute_input": "2026-10-22T22:27:28.906789Z",
-     "iopub.status.busy": "2026-10-22T22:27:28.906384Z",
-     "iopub.status.idle": "2026-10-22T22:27:28.909838Z",
-     "shell.execute_reply": "2026-10-22T22:27:28.908814Z"
+     "iopub.execute_input": "2026-12-03T19:06:36.049499Z",
+     "iopub.status.busy": "2026-12-03T19:06:36.049159Z",
+     "iopub.status.idle": "2026-12-03T19:06:36.051450Z",
+     "shell.execute_reply": "2026-12-03T19:06:36.051019Z"
     }
    },
    "outputs": [],
@@ -300,13 +300,13 @@
   {
    "cell_type": "code",
    "execution_count": 4,
-   "id": "ea52df03",
+   "id": "eb47a535",
    "metadata": {
     "execution": {
-     "iopub.execute_input": "2026-10-22T22:27:28.911264Z",
-     "iopub.status.busy": "2026-10-22T22:27:28.911073Z",
-     "iopub.status.idle": "2026-10-22T22:27:28.914530Z",
-     "shell.execute_reply": "2026-10-22T22:27:28.913752Z"
+     "iopub.execute_input": "2026-12-03T19:06:36.052311Z",
+     "iopub.status.busy": "2026-12-03T19:06:36.052212Z",
+     "iopub.status.idle": "2026-12-03T19:06:36.054305Z",
+     "shell.execute_reply": "2026-12-03T19:06:36.054019Z"
     }
    },
    "outputs": [
@@ -328,7 +328,7 @@
   },
   {
    "cell_type": "markdown",
-   "id": "b042b4ed",
+   "id": "41652a0f",
    "metadata": {},
    "source": [
     "So, let's instead build a proper plugin"
@@ -337,13 +337,13 @@
   {
    "cell_type": "code",
    "execution_count": 5,
-   "id": "22a75800",
+   "id": "de3edbd7",
    "metadata": {
     "execution": {
-     "iopub.execute_input": "2026-10-22T22:27:28.916201Z",
-     "iopub.status.busy": "2026-10-22T22:27:28.916011Z",
-     "iopub.status.idle": "2026-10-22T22:27:28.920282Z",
-     "shell.execute_reply": "2026-10-22T22:27:28.919478Z"
+     "iopub.execute_input": "2026-12-03T19:06:36.055344Z",
+     "iopub.status.busy": "2026-12-03T19:06:36.055251Z",
+     "iopub.status.idle": "2026-12-03T19:06:36.057861Z",
+     "shell.execute_reply": "2026-12-03T19:06:36.057455Z"
     }
    },
    "outputs": [],
@@ -394,13 +394,13 @@
   {
    "cell_type": "code",
    "execution_count": 6,
-   "id": "a8ec11d7",
+   "id": "27d7f545",
    "metadata": {
     "execution": {
-     "iopub.execute_input": "2026-10-22T22:27:28.921759Z",
-     "iopub.status.busy": "2026-10-22T22:27:28.921497Z",
-     "iopub.status.idle": "2026-10-22T22:27:28.924334Z",
-     "shell.execute_reply": "2026-10-22T22:27:28.923470Z"
+     "iopub.execute_input": "2026-12-03T19:06:36.058607Z",
+     "iopub.status.busy": "2026-12-03T19:06:36.058519Z",
+     "iopub.status.idle": "2026-12-03T19:06:36.060503Z",
+     "shell.execute_reply": "2026-12-03T19:06:36.060097Z"
     }
    },
    "outputs": [],
@@ -411,13 +411,13 @@
   {
    "cell_type": "code",
    "execution_count": 7,
-   "id": "56ae0fe9",
+   "id": "c1e8219f",
    "metadata": {
     "execution": {
-     "iopub.execute_input": "2026-10-22T22:27:28.925950Z",
-     "iopub.status.busy": "2026-10-22T22:27:28.925665Z",
-     "iopub.status.idle": "2026-10-22T22:27:28.929237Z",
-     "shell.execute_reply": "2026-10-22T22:27:28.928531Z"
+     "iopub.execute_input": "2026-12-03T19:06:36.061290Z",
+     "iopub.status.busy": "2026-12-03T19:06:36.061195Z",
+     "iopub.status.idle": "2026-12-03T19:06:36.063314Z",
+     "shell.execute_reply": "2026-12-03T19:06:36.062928Z"
     }
    },
    "outputs": [
@@ -439,13 +439,13 @@
   {
    "cell_type": "code",
    "execution_count": 8,
-   "id": "3ce90914",
+   "id": "27e59f0a",
    "metadata": {
     "execution": {
-     "iopub.execute_input": "2026-10-22T22:27:28.930889Z",
-     "iopub.status.busy": "2026-10-22T22:27:28.930719Z",
-     "iopub.status.idle": "2026-10-22T22:27:28.934121Z",
-     "shell.execute_reply": "2026-10-22T22:27:28.933430Z"
+     "iopub.execute_input": "2026-12-03T19:06:36.064110Z",
+     "iopub.status.busy": "2026-12-03T19:06:36.064015Z",
+     "iopub.status.idle": "2026-12-03T19:06:36.065945Z",
+     "shell.execute_reply": "2026-12-03T19:06:36.065677Z"
     }
    },
    "outputs": [
@@ -467,13 +467,13 @@
   {
    "cell_type": "code",
    "execution_count": 9,
-   "id": "9701b334",
+   "id": "c96afe9a",
    "metadata": {
     "execution": {
-     "iopub.execute_input": "2026-10-22T22:27:28.935584Z",
-     "iopub.status.busy": "2026-10-22T22:27:28.935409Z",
-     "iopub.status.idle": "2026-10-22T22:27:28.939258Z",
-     "shell.execute_reply": "2026-10-22T22:27:28.938470Z"
+     "iopub.execute_input": "2026-12-03T19:06:36.066902Z",
+     "iopub.status.busy": "2026-12-03T19:06:36.066798Z",
+     "iopub.status.idle": "2026-12-03T19:06:36.069062Z",
+     "shell.execute_reply": "2026-12-03T19:06:36.068694Z"
     }
    },
    "outputs": [
@@ -496,7 +496,7 @@
   },
   {
    "cell_type": "markdown",
-   "id": "07d8bfbe",
+   "id": "942c44f3",
    "metadata": {},
    "source": [
     "While our plugin is not very useful, we can now see how to build a plugin. Examine the source code of other plugins that are provided. Figure out how to interface your instrument's model evaluation and likelihood computation to python and place these methods inside your plugin class. We have taken care of the rest."
@@ -522,7 +522,7 @@
    "name": "python",
    "nbconvert_exporter": "python",
    "pygments_lexer": "ipython3",
-   "version": "3.12.15"
+   "version": "3.12.16"
   }
  },
  "nbformat": 4,
