@@ -43,17 +43,15 @@ from threeML.utils.time_series.time_series import TimeSeries
 
 log = logging.getLogger(__name__)
 
-if find_spec("polarpy") is not None:
-    from polarpy.polar_data import POLARData as PolData
-    from polarpy.polar_response import PolarResponse as PolResponse
-    from polarpy.polarlike import PolarLike as PolarizationLike
+try:
+    from polpy.poldata import PolData
+    from polpy.polresponse import PolResponse
+    from polpy.polarizationlike import PolarizationLike
 
     log.debug("PolPy plugin is available")
-
-    has_polarpy = True
-else:
-    log.debug("POLAR plugins are unavailable")
-
+    has_polpy = True
+except ImportError:
+    log.debug("PolPy plugin is unavailable")
     has_polpy = False
 
 if find_spec("gbm_drm_gen") is not None:

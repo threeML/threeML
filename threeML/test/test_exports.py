@@ -198,3 +198,27 @@ def test_top_level_wildcard_import():
         assert is_plugin_available('XYLike')
         assert callable(get_available_plugins)
         """)
+
+
+def test_polpy_integration_uses_polpy_not_polarpy():
+    run_in_fresh_process("""
+        import sys
+        import types
+        polpy = types.ModuleType('polpy')
+        polpy.__path__ = []
+        sys.modules['polpy'] = polpy
+        for module_name, class_name in [
+            ('poldata', 'PolData'),
+            ('polresponse', 'PolResponse'),
+            ('polarizationlike', 'PolarizationLike'),
+        ]:
+            module = types.ModuleType('polpy.' + module_name)
+            setattr(module, class_name, type(class_name, (), {}))
+            sys.modules[module.__name__] = module
+        from threeML.utils.data_builders import time_series_builder as builder
+        assert builder.has_polpy
+        assert builder.PolData is sys.modules['polpy.poldata'].PolData
+        assert builder.PolResponse is sys.modules['polpy.polresponse'].PolResponse
+        expected = sys.modules['polpy.polarizationlike'].PolarizationLike
+        assert builder.PolarizationLike is expected
+        """)
