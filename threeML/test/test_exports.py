@@ -1,5 +1,6 @@
 """Regression tests for the package's lazy and legacy exports."""
 
+import importlib.util
 import subprocess
 import sys
 import textwrap
@@ -132,6 +133,30 @@ def test_top_level_import_preserves_original_import_error(monkeypatch):
         threeML.MissingTestExport
     assert isinstance(exc.value.__cause__, ModuleNotFoundError)
     assert exc.value.__cause__.name == "missing_test_module"
+
+
+def test_downloader_and_minimizer_exports():
+    from threeML.minimizer import _EXPORTS
+    from threeML.utils.data_download import (
+        download_GBM_daily_data,
+        download_GBM_trigger_data,
+        download_LAT_data,
+        download_LLE_trigger_data,
+    )
+    from threeML.utils.data_download.FermiGBM import (
+        download_GBM_daily_data as daily,
+        download_GBM_trigger_data as trigger,
+    )
+    from threeML.utils.data_download.FermiLAT import (
+        download_LAT_data as lat,
+        download_LLE_trigger_data as lle,
+    )
+
+    assert (download_GBM_daily_data, download_GBM_trigger_data) == (daily, trigger)
+    assert (download_LAT_data, download_LLE_trigger_data) == (lat, lle)
+    assert _EXPORTS["ROOTMinimizer"] == (".ROOT_minimizer", ["ROOT"])
+    assert importlib.util.find_spec("threeML.minimizer.ROOT_minimizer") is not None
+    assert _EXPORTS["PAGMOMinimizer"][1] == ["pygmo"]
 
 
 def test_lat_builder_with_fermi_dependencies():

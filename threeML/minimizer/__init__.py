@@ -5,8 +5,8 @@ _EXPORTS = {
     "LocalMinimization": (".minimization", []),
     "GlobalMinimization": (".minimization", []),
     "MinuitMinimizer": (".minuit_minimizer", []),
-    "PAGMOMinimizer": (".pagmo_minimizer", []),
-    "ROOTMinimizer": (".root_minimizer", []),
+    "PAGMOMinimizer": (".pagmo_minimizer", ["pygmo"]),
+    "ROOTMinimizer": (".ROOT_minimizer", ["ROOT"]),
     "ScipyMinimizer": (".scipy_minimizer", []),
 }
 
