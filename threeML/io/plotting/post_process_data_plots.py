@@ -4,9 +4,8 @@ import logging
 import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib import colormaps
-
-import threeML.plugins.PhotometryLike as photolike
-import threeML.plugins.SpectrumLike as speclike
+import threeML.plugins.photometry_like as photolike
+import threeML.plugins.spectrum_like as speclike
 from threeML.config.config import threeML_config
 from threeML.config.plotting_structure import BinnedSpectrumPlot
 from threeML.exceptions.custom_exceptions import custom_warnings
@@ -15,14 +14,14 @@ from threeML.io.plotting.cmap_cycle import cmap_intervals
 from threeML.io.plotting.data_residual_plot import ResidualPlot
 
 try:
-    from threeML.plugins.FermiLATLike import FermiLATLike
+    from threeML.plugins.fermilat_like import FermiLATLike
 
     FermiLATLike_flag = True
 except Exception:
     FermiLATLike_flag = False
 
 try:
-    from threeML.plugins.FermipyLike import FermipyLike
+    from threeML.plugins.fermipy_like import FermipyLike
 
     FermipyLike_flag = True
 except Exception:

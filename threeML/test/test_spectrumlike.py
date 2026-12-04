@@ -11,9 +11,7 @@ from threeML import DataList, JointLikelihood
 from threeML.exceptions.custom_exceptions import NegativeBackground
 from threeML.io.file_utils import within_directory
 from threeML.io.package_data import get_path_of_data_file
-from threeML.plugins.DispersionSpectrumLike import DispersionSpectrumLike
-from threeML.plugins.OGIPLike import OGIPLike
-from threeML.plugins.SpectrumLike import SpectrumLike
+from threeML.plugins import DispersionSpectrumLike, OGIPLike, SpectrumLike
 from threeML.utils.OGIP.response import OGIPResponse
 
 from .conftest import get_test_datasets_directory
@@ -163,6 +161,10 @@ def test_assigning_source_name():
 
     spectrum_generator.assign_to_source("ps")
     spectrum_generator.set_model(model)
+
+    spectrum_generator.assign_to_source("test")
+    with pytest.raises(RuntimeError):
+        spectrum_generator.set_model(model)
 
 
 def test_spectrumlike_fit():
@@ -531,3 +533,7 @@ def test_assigning_source_name_dispersion_spectrum():
 
     spectrum_generator.assign_to_source("ps")
     spectrum_generator.set_model(model)
+
+    spectrum_generator.assign_to_source("test")
+    with pytest.raises(RuntimeError):
+        spectrum_generator.set_model(model)
