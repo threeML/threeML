@@ -178,6 +178,9 @@ class TimeSeriesBuilder(object):
         else:
             self._use_balrog: bool = False
 
+        # in case of polarization time series, pass pa offset as a instance variable
+        self._pa_offset = kwargs.get("pa_offset", None)
+
     def _output(self):
         pass
         # super_out = super(EventListLike, self)._output()
@@ -1397,7 +1400,7 @@ class TimeSeriesBuilder(object):
         polarization_data = PolData(polevents, trigger_time)
 
         # get the pa offset
-        cls._pa_offset = polarization_data.get_pa_offset()
+        pa_offset = polarization_data.get_pa_offset()
 
         # Create the the event list
 
@@ -1424,6 +1427,7 @@ class TimeSeriesBuilder(object):
             verbose=verbose,
             restore_poly_fit=restore_background,
             container_type=BinnedModulationCurve,
+            pa_offset=pa_offset,
         )
 
     def to_polarizationlike(
