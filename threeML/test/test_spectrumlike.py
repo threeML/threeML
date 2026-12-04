@@ -162,6 +162,10 @@ def test_assigning_source_name():
     spectrum_generator.assign_to_source("ps")
     spectrum_generator.set_model(model)
 
+    spectrum_generator.assign_to_source("test")
+    with pytest.raises(RuntimeError):
+        spectrum_generator.set_model(model)
+
 
 def test_spectrumlike_fit():
     energies = np.logspace(1, 3, 51)
@@ -529,3 +533,7 @@ def test_assigning_source_name_dispersion_spectrum():
 
     spectrum_generator.assign_to_source("ps")
     spectrum_generator.set_model(model)
+
+    spectrum_generator.assign_to_source("test")
+    with pytest.raises(RuntimeError):
+        spectrum_generator.set_model(model)

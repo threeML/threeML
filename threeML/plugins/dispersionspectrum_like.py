@@ -95,11 +95,6 @@ class DispersionSpectrumLike(SpectrumLike):
 
         self._like_model: Model = likelihoodModel
 
-        # We assume there are no extended sources, since we cannot handle them here
-
-        if not self._like_model.get_number_of_extended_sources() == 0:
-            log.error("SpectrumLike plugins do not support extended sources")
-
         # check if we set a source name that the source is in the model
 
         if self._source_name is not None:
@@ -110,6 +105,19 @@ class DispersionSpectrumLike(SpectrumLike):
                 )
 
                 raise RuntimeError()
+            if self._source_name in self._like_model.extended_sources:
+                log.error(
+                    "SpectrumLike plugins do not support extended sources. "
+                    "You specified an extended source via assign_to_source: %s",
+                    self._source_name,
+                )
+                raise RuntimeError()
+        elif self._like_model.get_number_of_extended_sources() > 0:
+            log.error(
+                "SpectrumLike plugins do not support extended sources. "
+                "Use assign_to_source to select a point source."
+            )
+            raise RuntimeError()
 
         # Get the differential flux function, and the integral function, with no
         # dispersion, we simply integrate the model over the bins
