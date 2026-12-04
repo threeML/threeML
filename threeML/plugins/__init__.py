@@ -17,4 +17,4 @@ _EXPORTS = {
     "XYLike": (".xy_like", []),
 }
 
-setup_lazy_exports(globals(), _EXPORTS)
+setup_lazy_exports(globals(), _EXPORTS, protect_submodules=True)

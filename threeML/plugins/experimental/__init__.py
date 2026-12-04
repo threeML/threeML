@@ -6,4 +6,4 @@ _EXPORTS = {
     "VERITASLike": (".veritas_like", ["ROOT"]),
 }
 
-setup_lazy_exports(globals(), _EXPORTS)
+setup_lazy_exports(globals(), _EXPORTS, protect_submodules=True)

@@ -5,7 +5,6 @@ import logging
 import os
 import warnings
 from importlib import import_module
-from importlib.util import find_spec
 
 from ._version import get_versions
 
@@ -95,7 +94,13 @@ _mini = {
 }
 _public.update(_mini)
 
+from .plugins import _EXPORTS as _plugin_exports
+from .plugins import __all__ as _available_plugin_exports
+
 _plugins = {"PluginPrototype": ("threeML.plugin_prototype", "PluginPrototype")}
+_plugins.update(
+    {name: ("threeML.plugins", name) for name in _plugin_exports if name.endswith("Like")}
+)
 _public.update(_plugins)
 _deprecated.update(_plugins)
 
@@ -122,6 +127,7 @@ _catalogs = {
         "SwiftGRBCatalog",
     ]
 }
+_catalogs["FermiPySourceCatalog"] = ("threeML.catalogs.FermiLAT", "FermiPySourceCatalog")
 _public.update(_catalogs)
 _deprecated.update(_catalogs)
 
@@ -221,8 +227,13 @@ _public.update(_core)
 
 DEPRECATED_TOPLEVEL = set(_deprecated.keys())
 
-# Export everything (historic behavior), plus convenience names
-__all__ = sorted(set(_public.keys()) | {"__version__"})
+# Optional plugins are exposed by name but excluded from wildcard imports when
+# their declared dependencies are missing.
+_unavailable_plugins = set(_plugin_exports) - set(_available_plugin_exports)
+__all__ = sorted(
+    (set(_public) - _unavailable_plugins)
+    | {"__version__", "get_available_plugins", "is_plugin_available"}
+)
 
 
 def __getattr__(name: str):
@@ -239,24 +250,14 @@ def __getattr__(name: str):
             category=DeprecationWarning,
             stacklevel=2,
         )
-    if name in _astromodels or name in _astromodels_temp:
-        warnings.warn(
-            f"You are importing {name} from astromodels as 'from threeML import {name}'"
-            f" This is depcrated! - Please use `from {mod_name} import {attr}'",
-            category=DeprecationWarning,
-            stacklevel=2,
-        )
-
     try:
         mod = import_module(mod_name)
         val = getattr(mod, attr)
     except ImportError as e:
-        # Surface clearer message for optional dependencies or missing submodules
-        warnings.warn(
-            f"Cannot access 'threeML.{name}' because '{mod_name}' "
-            f"could not be imported. This feature may require optional dependencies. "
-            f"Original error: {e}"
-        )
+        raise ImportError(
+            f"Cannot access 'threeML.{name}' because '{mod_name}' could not be "
+            "imported. This feature may require optional dependencies."
+        ) from e
     except AttributeError as e:
         # Defensive: module imported but symbol missing (internal mismatch)
         raise AttributeError(
@@ -307,6 +308,30 @@ for var in var_to_check:
 
 
 def is_plugin_available(name):
-    if find_spec(name, "threeML.plugins") is not None:
-        return True
-    return False
+    """Return whether the named plugin and its dependencies can be imported."""
+    if name not in _plugin_exports or not name.endswith("Like"):
+        return False
+
+    module_name, dependencies = _plugin_exports[name]
+    try:
+        for dependency in dependencies:
+            import_module(dependency)
+        module = import_module(module_name, "threeML.plugins")
+        plugin = getattr(module, name)
+        if name == "FermipyLike":
+            # Fermipy and Fermi tools are loaded lazily by this plugin.
+            plugin.__new__(plugin, test=True)
+    except Exception:
+        log.debug("Plugin %s is unavailable", name, exc_info=True)
+        return False
+    return True
+
+
+def get_available_plugins():
+    """Print the plugins that can be imported in the current environment."""
+    print("Available plugins:\n")
+    for name, (module_name, _) in _plugin_exports.items():
+        if is_plugin_available(name):
+            module = import_module(module_name, "threeML.plugins")
+            instrument = getattr(module, "__instrument_name", "unknown")
+            print(f"{name} for {instrument}")

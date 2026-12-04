@@ -24,7 +24,7 @@ try:
     from GtBurst.Configuration import Configuration
     from GtBurst.FuncFactory import Spectra
 
-    from threeML import FermiLATLike
+    from threeML.plugins.fermilat_like import FermiLATLike
 
     irfs = IRFS.IRFS.keys()
     spectra = Spectra()
