@@ -312,8 +312,18 @@ class FermiGBMBurstCatalog(VirtualObservatoryCatalog):
         pivot = row[primary_string + "pivot"]
         amp = row[primary_string + "ampl"]
 
-        # need to correct epeak to e cut
-        ecut = epeak / (2 - index)
+        # need to correct epeak to e cut. For index >= 2 the conversion gives
+        # a non-positive (or infinite) Ecut, which the log-transformed xc
+        # parameter cannot hold, so fall back to Ecut = Epeak.
+        if index >= 2.0:
+            log.warning(
+                f"{name}: the catalog comptonized index ({index:.3f}) is >= 2, so "
+                "Epeak is not defined. Using Ecut = Epeak instead."
+            )
+            ecut = epeak
+
+        else:
+            ecut = epeak / (2.0 - index)
 
         cpl = Cutoff_powerlaw()
 

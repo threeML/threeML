@@ -14,6 +14,8 @@ from astropy.table import Table
 from astropy.coordinates.name_resolve import NameResolveError
 from astropy.coordinates import SkyCoord
 
+from .conftest import skip_on_network_error
+
 skip_if_internet_is_not_available = pytest.mark.skipif(
     not internet_connection_is_active(), reason="No active internet connection"
 )
@@ -24,6 +26,7 @@ skip_if_fermipy_is_not_installed = pytest.mark.skipif(
 
 # @pytest.mark.xfail
 @skip_if_internet_is_not_available
+@skip_on_network_error
 def test_gbm_catalog():
     gbm_catalog = FermiGBMBurstCatalog()
 
@@ -67,6 +70,7 @@ def test_gbm_catalog():
 
 
 @skip_if_internet_is_not_available
+@skip_on_network_error
 def test_LAT_catalog():
     lat_catalog = FermiLATSourceCatalog()
     try:
@@ -83,6 +87,7 @@ def test_LAT_catalog():
 
 
 @skip_if_internet_is_not_available
+@skip_on_network_error
 def test_LLE_catalog():
     lle_catalog = FermiLLEBurstCatalog()
 
@@ -121,6 +126,7 @@ def test_fermipy_catalog():
 
 
 @skip_if_internet_is_not_available
+@skip_on_network_error
 def test_swift_catalog():
     swift_catalog = SwiftGRBCatalog()
 
@@ -151,6 +157,7 @@ def test_swift_catalog():
 
 
 @skip_if_internet_is_not_available
+@skip_on_network_error
 def test_old_fermi_module():
     from threeML.catalogs.Fermi import (
         FermiGBMBurstCatalog as GBMBC,

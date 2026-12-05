@@ -8,6 +8,7 @@ import pandas as pd
 
 
 from threeML.utils.fermi_relative_mission_time import (
+    XTimeQueryFailed,
     compute_fermi_relative_mission_times,
 )
 
@@ -265,7 +266,13 @@ class LLEFile(object):
         :return: none
         """
 
-        mission_dict = compute_fermi_relative_mission_times(self._trigger_time)
+        try:
+            mission_dict = compute_fermi_relative_mission_times(self._trigger_time)
+
+        except XTimeQueryFailed as exc:
+            log.warning(f"Could not get other mission times: {exc}")
+
+            mission_dict = None
 
         fermi_dict = collections.OrderedDict()
 
