@@ -53,6 +53,15 @@ jobs:
                   python-version: ${{ matrix.python-version }}
             - name: Install dependencies
               run: |
+
+                  if [[ ${{ matrix.os }} == "macos-15-intel" ]]; then
+                    brew install llvm
+                    echo 'export PATH="/usr/local/opt/llvm/bin:$PATH"' >> /Users/runner/.bash_profile
+                    export LDFLAGS="-L/usr/local/opt/llvm/lib"
+                    export CPPFLAGS="-I/usr/local/opt/llvm/include"
+                    export CMAKE_PREFIX_PATH="/usr/local/opt/llvm"
+                  fi
+
                   python -m pip install --upgrade pip wheel setuptools numpy
 
                   pip install astromodels
@@ -101,6 +110,15 @@ jobs:
                   python-version: ${{ matrix.python-version }}
             - name: Install dependencies
               run: |
+
+                  if [[ ${{ matrix.os }} == "macos-15-intel" ]]; then
+                    brew install llvm
+                    echo 'export PATH="/usr/local/opt/llvm/bin:$PATH"' >> /Users/runner/.bash_profile
+                    export LDFLAGS="-L/usr/local/opt/llvm/lib"
+                    export CPPFLAGS="-I/usr/local/opt/llvm/include"
+                    export CMAKE_PREFIX_PATH="/usr/local/opt/llvm"
+                  fi
+
                   python -m pip install --upgrade pip wheel
 
                   # install astromodels dev directly without cloning
