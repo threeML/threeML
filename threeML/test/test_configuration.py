@@ -1,5 +1,4 @@
 from pathlib import Path
-import os
 
 import pytest
 import yaml
@@ -43,32 +42,23 @@ def test_default_configuration():
     path.unlink()
 
 
-def test_user_configuration(tmp_path):
-    original_config_path = os.environ.get("THREEML_CONFIG")
-    os.environ["THREEML_CONFIG"] = str(tmp_path)
-    try:
+def test_user_configuration(tmp_path, monkeypatch):
+    monkeypatch.setenv("THREEML_CONFIG", str(tmp_path))
 
-        dummy_config = OmegaConf.structured(Config)
+    dummy_config = OmegaConf.structured(Config)
 
-        configs = [
-            {"logging": {"usr": "off", "startup_warnings": "off"}},
-            {"parallel": {"profile_name": "test"}},
-        ]
+    configs = [
+        {"logging": {"usr": "off", "startup_warnings": "off"}},
+        {"parallel": {"profile_name": "test"}},
+    ]
 
-        for i, c in enumerate(configs):
-            path = tmp_path / f"conf_{i}.yml"
+    for i, c in enumerate(configs):
+        path = tmp_path / f"conf_{i}.yml"
 
-            with path.open("w") as f:
-                yaml.dump(stream=f, data=c, Dumper=yaml.SafeDumper)
+        with path.open("w") as f:
+            yaml.dump(stream=f, data=c, Dumper=yaml.SafeDumper)
 
-        dummy_config = update_config_with_user_configs(dummy_config)
-    except Exception as e:
-        raise e
-    finally:
-        original_config_path = (
-            "" if original_config_path is None else original_config_path
-        )
-        os.environ["THREEML_CONFIG"] = original_config_path
+    dummy_config = update_config_with_user_configs(dummy_config)
 
 
 def test_frozen_config():
