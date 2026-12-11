@@ -1434,11 +1434,14 @@ class TimeSeriesBuilder(object):
             "from the wrong data type"
         )
 
-        if extract_measured_background:
-            this_background_spectrum = self._measured_background_spectrum
+        def _select_background():
+            return (
+                self._measured_background_spectrum
+                if extract_measured_background
+                else self._background_spectrum
+            )
 
-        else:
-            this_background_spectrum = self._background_spectrum
+        this_background_spectrum = _select_background()
 
         # PolarizationLike needs a background to model, exit if not provided.
         if this_background_spectrum is None:
@@ -1476,7 +1479,7 @@ class TimeSeriesBuilder(object):
 
         # ----------------------------------------------------------------------
         # Time-dependent (from_bins=True): one PolarizationLike per time bin.
-        # Only the observed counts change per bin; the background is shared.
+        # The observed counts and the background are both re-evaluated per bin.
         # ----------------------------------------------------------------------
         else:
             assert (
@@ -1513,7 +1516,7 @@ class TimeSeriesBuilder(object):
                     pl = PolarizationLike(
                         name=f"{self._name}{interval_name}{i}",
                         observation=self._observed_spectrum,
-                        background=this_background_spectrum,
+                        background=_select_background(),
                         response=response,
                         verbose=self._verbose,
                     )

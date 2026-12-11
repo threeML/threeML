@@ -467,6 +467,10 @@ def _make_pol_builder(n_bins=3, background=object()):
 
     def set_active_time_interval(*args):
         builder._active_interval = args
+        # mimic the real builder: each interval has its own observed spectrum
+        # and background
+        builder._background_spectrum = ("bkg", args)
+        builder._observed_spectrum = ("obs", args)
 
     builder.set_active_time_interval = set_active_time_interval
 
@@ -496,6 +500,20 @@ def test_to_polarizationlike_from_bins_returns_one_plugin_per_interval(fake_polp
     # verbosity and active interval are restored after the loop
     assert builder._verbose is True
     assert builder._active_interval is None
+
+
+@requires_polpy
+def test_to_polarizationlike_from_bins_uses_per_interval_background(fake_polpy):
+    builder = _make_pol_builder(n_bins=3)
+
+    plugins = builder.to_polarizationlike(from_bins=True)
+
+    assert [pl.background for pl in plugins] == [
+        ("bkg", (f"{i}-{i + 1}",)) for i in range(3)
+    ]
+    assert [pl.observation for pl in plugins] == [
+        ("obs", (f"{i}-{i + 1}",)) for i in range(3)
+    ]
 
 
 @requires_polpy
