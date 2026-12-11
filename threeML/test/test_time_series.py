@@ -1,5 +1,6 @@
 import os
 from builtins import range
+from types import SimpleNamespace
 
 import astropy.io.fits as fits
 import numpy as np
@@ -8,7 +9,9 @@ import pytest
 from threeML.io.file_utils import within_directory
 from threeML.plugins.DispersionSpectrumLike import DispersionSpectrumLike
 from threeML.plugins.OGIPLike import OGIPLike
+from threeML.utils.data_builders import time_series_builder as tsb_module
 from threeML.utils.data_builders.time_series_builder import TimeSeriesBuilder
+from threeML.utils.polarization.binned_polarization import BinnedModulationCurve
 from threeML.utils.time_interval import TimeIntervalSet
 from threeML.utils.time_series.event_list import EventList, EventListWithDeadTime
 
@@ -400,3 +403,129 @@ def test_read_lle():
         assert new_errors == old_errors
 
         assert old_tmin_list == new_tmin_list
+
+
+# ---------------------------------------------------------------------------
+# to_polarizationlike: time-integrated and time-dependent plugin creation.
+# The polpy classes are replaced with fakes, so no FITS files are needed.
+# ---------------------------------------------------------------------------
+
+requires_polpy = pytest.mark.skipif(
+    not tsb_module.has_polpy, reason="polpy is not installed"
+)
+
+
+class _FakePolResponse:
+    instances = []
+
+    def __init__(self, path, pa_offset):
+        self.path = path
+        self.pa_offset = pa_offset
+        _FakePolResponse.instances.append(self)
+
+
+class _FakePolarizationLike:
+    instances = []
+
+    def __init__(self, name, observation, background, response, verbose):
+        self.name = name
+        self.observation = observation
+        self.background = background
+        self.response = response
+        self.verbose = verbose
+        _FakePolarizationLike.instances.append(self)
+
+
+@pytest.fixture
+def fake_polpy(monkeypatch):
+    _FakePolResponse.instances = []
+    _FakePolarizationLike.instances = []
+    monkeypatch.setattr(tsb_module, "PolResponse", _FakePolResponse)
+    monkeypatch.setattr(tsb_module, "PolarizationLike", _FakePolarizationLike)
+    return SimpleNamespace(
+        responses=_FakePolResponse.instances, plugins=_FakePolarizationLike.instances
+    )
+
+
+def _make_pol_builder(n_bins=3, background=object()):
+    builder = TimeSeriesBuilder.__new__(TimeSeriesBuilder)
+    builder._container_type = BinnedModulationCurve
+    builder._name = "grb"
+    builder._response = "polar_response.rsp"
+    builder._pa_offset = 0.0
+    builder._pol_response = None
+    builder._verbose = True
+    builder._active_interval = None
+    builder._observed_spectrum = object()
+    builder._background_spectrum = background
+    builder._measured_background_spectrum = None
+    builder._time_series = SimpleNamespace(
+        bins=[
+            SimpleNamespace(to_string=lambda i=i: f"{i}-{i + 1}") for i in range(n_bins)
+        ]
+    )
+
+    def set_active_time_interval(*args):
+        builder._active_interval = args
+
+    builder.set_active_time_interval = set_active_time_interval
+
+    return builder
+
+
+@requires_polpy
+def test_to_polarizationlike_from_bins_returns_one_plugin_per_interval(fake_polpy):
+    builder = _make_pol_builder(n_bins=3)
+
+    plugins = builder.to_polarizationlike(from_bins=True)
+
+    assert [pl.name for pl in plugins] == [
+        "grb_interval0",
+        "grb_interval1",
+        "grb_interval2",
+    ]
+
+    # the response is built once, cached, and shared by all plugins
+    assert len(fake_polpy.responses) == 1
+    assert all(pl.response is fake_polpy.responses[0] for pl in plugins)
+    assert builder._pol_response is fake_polpy.responses[0]
+
+    # the path stored in the builder is not overwritten
+    assert builder._response == "polar_response.rsp"
+
+    # verbosity and active interval are restored after the loop
+    assert builder._verbose is True
+    assert builder._active_interval is None
+
+
+@requires_polpy
+@pytest.mark.parametrize("from_bins", [False, True])
+def test_to_polarizationlike_without_background_raises(fake_polpy, from_bins):
+    builder = _make_pol_builder(background=None)
+
+    with pytest.raises(RuntimeError, match="No background is available"):
+        builder.to_polarizationlike(from_bins=from_bins)
+
+    assert fake_polpy.plugins == []
+
+
+@requires_polpy
+def test_to_polarizationlike_from_bins_restores_state_on_error(
+    fake_polpy, monkeypatch
+):
+    builder = _make_pol_builder(n_bins=3)
+
+    class _FailingPolarizationLike(_FakePolarizationLike):
+        def __init__(self, *args, **kwargs):
+            if _FakePolarizationLike.instances:
+                raise ValueError("boom")
+            super().__init__(*args, **kwargs)
+
+    monkeypatch.setattr(tsb_module, "PolarizationLike", _FailingPolarizationLike)
+
+    with pytest.raises(ValueError, match="boom"):
+        builder.to_polarizationlike(from_bins=True)
+
+    # the finally block must restore the state even though the loop failed
+    assert builder._verbose is True
+    assert builder._active_interval is None

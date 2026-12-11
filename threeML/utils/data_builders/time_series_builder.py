@@ -152,6 +152,7 @@ class TimeSeriesBuilder(object):
         self._observed_spectrum = None
         self._background_spectrum = None
         self._measured_background_spectrum = None
+        self._pol_response = None
 
         self._time_series.poly_order = poly_order
 
@@ -1451,51 +1452,60 @@ class TimeSeriesBuilder(object):
         else:
             this_background_spectrum = self._background_spectrum
 
-        if isinstance(self._response, str):
-            self._response = PolResponse(self._response, self._pa_offset)
+        # PolarizationLike needs a background to model, exit if not provided.
+        if this_background_spectrum is None:
+            raise RuntimeError(
+                "No background is available. Select a background before "
+                "creating the PolarizationLike plugin(s)."
+            )
 
+        # build the PolResponse only once
+        if isinstance(self._response, str):
+            if self._pol_response is None:
+                self._pol_response = PolResponse(self._response, self._pa_offset)
+
+            response = self._pol_response
+
+        else:
+            response = self._response
+
+        # ----------------------------------------------------------------------
+        # Time-integrated (from_bins=False): one PolarizationLike for the
+        # active time interval
+        # ----------------------------------------------------------------------
         if not from_bins:
             assert (
                 self._observed_spectrum is not None
             ), "Must have selected an active time interval"
 
-            if this_background_spectrum is None:
-                log.warning(
-                    "No background selection has been made. This plugin will contain no"
-                    " background!"
-                )
-
             return PolarizationLike(
                 name=self._name,
                 observation=self._observed_spectrum,
                 background=this_background_spectrum,
-                response=self._response,
+                response=response,
                 verbose=self._verbose,
             )
 
+        # ----------------------------------------------------------------------
+        # Time-dependent (from_bins=True): one PolarizationLike per time bin.
+        # Only the observed counts change per bin; the background is shared.
+        # ----------------------------------------------------------------------
         else:
-            # this is for a set of intervals.
-
             assert (
                 self._time_series.bins is not None
             ), "This time series does not have any bins!"
 
-            # save the original interval if there is one
+            # save the original interval so it can be restored later
             old_interval = copy.copy(self._active_interval)
             old_verbose = copy.copy(self._verbose)
 
-            # we will keep it quiet to keep from being annoying
-
+            # keep the per-interval loop quiet
             self._verbose = False
 
             list_of_polarizationlikes = []
 
-            # now we make one response to save time
-
-            # get the bins from the time series
             # for event lists, these are from created bins
-            # for binned spectra sets, these are the native bines
-
+            # for binned spectra sets, these are the native bins
             these_bins = self._time_series.bins  # type: TimeIntervalSet
 
             if start is not None:
@@ -1506,109 +1516,30 @@ class TimeSeriesBuilder(object):
 
                 these_bins = these_bins.containing_interval(start, stop, inner=False)
 
-            # loop through the intervals and create spec likes
+            try:
+                # loop through the intervals and create one plugin per interval
+                for i, interval in enumerate(tqdm(these_bins, desc="Creating plugins")):
+                    self.set_active_time_interval(interval.to_string())
 
-            for i, interval in enumerate(tqdm(these_bins, desc="Creating plugins")):
-                self.set_active_time_interval(interval.to_string())
-
-                if extract_measured_background:
-                    this_background_spectrum = self._measured_background_spectrum
-
-                else:
-                    this_background_spectrum = self._background_spectrum
-
-                    if this_background_spectrum is None:
-                        log.warning(
-                            "No background selection has been made. This plugin will "
-                            "contain no background!"
-                        )
-
-                # CODE TO FIX STILL USING POLAR LIKE
-                # try:
-                #     pl = PolarLike(
-                #         name="%s%s%d" % (self._name, interval_name, i),
-                #         observation=self._observed_spectrum,
-                #         background=this_background_spectrum,
-                #         response=self._response,
-                #         verbose=self._verbose,
-                #         #               tstart=self._tstart,
-                #         #               tstop=self._tstop
-                #     )
-
-                #     list_of_polarizationlikes.append(pl)
-
-                # except NegativeBackground:
-                #     log.error(
-                #         "Something is wrong with interval %s. skipping." % interval
-                #     )
-
-            # restore the old interval
-
-            if old_interval is not None:
-                self.set_active_time_interval(*old_interval)
-
-            else:
-                self._active_interval = None
-
-            self._verbose = old_verbose
-
-            return list_of_polarizationlikes
-            # get the bins from the time series
-            # for event lists, these are from created bins
-            # for binned spectra sets, these are the native bines
-
-            these_bins = self._time_series.bins  # type: TimeIntervalSet
-
-            if start is not None:
-                assert stop is not None, "must specify a start AND a stop time"
-
-            if stop is not None:
-                assert stop is not None, "must specify a start AND a stop time"
-
-                these_bins = these_bins.containing_interval(start, stop, inner=False)
-
-            # loop through the intervals and create spec likes
-
-            for i, interval in enumerate(tqdm(these_bins, desc="Creating plugins")):
-                self.set_active_time_interval(interval.to_string())
-
-                if extract_measured_background:
-                    this_background_spectrum = self._measured_background_spectrum
-
-                else:
-                    this_background_spectrum = self._background_spectrum
-
-                    if this_background_spectrum is None:
-                        log.warning(
-                            "No background selection has been made. This plugin will "
-                            "contain no background!"
-                        )
-
-                try:
-
+                    # build the plugin for this interval
                     pl = PolarizationLike(
-                        name="%s%s%d" % (self._name, interval_name, i),
+                        name=f"{self._name}{interval_name}{i}",
                         observation=self._observed_spectrum,
                         background=this_background_spectrum,
-                        response=self._response,
+                        response=response,
                         verbose=self._verbose,
-                        #               tstart=self._tstart,
-                        #               tstop=self._tstop
                     )
 
                     list_of_polarizationlikes.append(pl)
 
-                except NegativeBackground:
-                    log.error(f"Something is wrong with interval {interval}. skipping.")
+            finally:
+                # restore the active interval and verbosity, even if an error was raised
+                if old_interval is not None:
+                    self.set_active_time_interval(*old_interval)
 
-            # restore the old interval
+                else:
+                    self._active_interval = None
 
-            if old_interval is not None:
-                self.set_active_time_interval(*old_interval)
-
-            else:
-                self._active_interval = None
-
-            self._verbose = old_verbose
+                self._verbose = old_verbose
 
             return list_of_polarizationlikes
