@@ -1334,20 +1334,8 @@ class TimeSeriesBuilder(object):
             log.error("The PolPy module is not installed")
             raise RuntimeError()
 
-        # self._default_unbinned = unbinned
-
         # extract spectral response
-        hdu_spec = fits.open(specrsp)
-        mc_low = hdu_spec["MATRIX"].data.field("ENERG_LO")
-        mc_high = hdu_spec["MATRIX"].data.field("ENERG_HI")
-        ebounds = np.append(mc_low, mc_high[-1])
-        matrix = hdu_spec["MATRIX"].data.field("MATRIX")
-        matrix = matrix.transpose()
-        mc_energies = np.append(mc_low, mc_high[-1])
-
-        specrsp = InstrumentResponse(
-            matrix=matrix, ebounds=ebounds, monte_carlo_energies=mc_energies
-        )
+        specrsp = OGIPResponse(specrsp)
 
         # extract the polarization variables
         polarization_data = PolData(polevents, reference_time=trigger_time)
