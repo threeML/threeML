@@ -1,6 +1,7 @@
 import logging
 
 from builtins import range, zip
+from venv import logger
 
 __author__ = "grburgess"
 
@@ -55,6 +56,7 @@ class EventList(TimeSeries):
         instrument=None,
         verbose=True,
         edges=None,
+        bkg_bin_width=1.0,
     ):
         """The EventList is a container for event data that is tagged in time
         and in PHA/energy. It handles event selection, temporal polynomial
@@ -67,6 +69,7 @@ class EventList(TimeSeries):
         :param  start_time: start time of the event list
         :param  stop_time: stop time of the event list
         :param  first_channel: where detchans begin indexing
+        :param bkg_bin_width: bin width to consider when fitting background
         :param rsp_file: the response file corresponding to these events
         :param  arrival_times: list of event arrival times
         :param  measurement: list of event energies or pha channels
@@ -100,6 +103,21 @@ class EventList(TimeSeries):
         self._measurement = np.asarray(measurement)
 
         self._temporal_binner = None
+
+        if bkg_bin_width < 0:
+            logger.info(
+                "User defined bin width to fit background is -ve,"
+                "setting it to default 1 sec."
+            )
+            self._bkg_bin_width = 1.0
+        elif bkg_bin_width > (stop_time - start_time):
+            logger.info(
+                "User defined bin width to fit background is "
+                "greater than total duration, setting it to default 1 sec."
+            )
+            self._bkg_bin_width = 1.0
+        else:
+            self._bkg_bin_width = bkg_bin_width
 
         assert (
             self._arrival_times.shape[0] == self._measurement.shape[0]
@@ -459,8 +477,7 @@ class EventList(TimeSeries):
         # so that we are not fitting zero counts. It will be used in the channel
         # calculitions as well
 
-        bin_width = 1.0  # seconds
-        these_bins = np.arange(self._start_time, self._stop_time, bin_width)
+        these_bins = np.arange(self._start_time, self._stop_time, self._bkg_bin_width)
 
         cnts, bins = np.histogram(total_poly_events, bins=these_bins)
 
@@ -803,6 +820,19 @@ class EventList(TimeSeries):
 
             self._poly_count_err *= corr
 
+    # override two hooks to store bkg fit bin width
+    def _extra_background_attrs(self):
+        return {"bkg_bin_width": self._bkg_bin_width}
+
+    def _restore_extra_attrs(self, metadata):
+        if "bkg_bin_width" in metadata:
+            self._bkg_bin_width = metadata.get("bkg_bin_width")
+        else:
+            self._bkg_bin_width = 1.0
+            logger.info(
+                "Background fit bin width not found, setting it to default 1 sec."
+            )
+
 
 class EventListWithDeadTime(EventList):
     def __init__(
@@ -904,6 +934,7 @@ class EventListWithDeadTimeFraction(EventList):
         start_time=None,
         stop_time=None,
         dead_time_fraction=None,
+        bkg_bin_width=1.0,
         first_channel=0,
         quality=None,
         ra=None,
@@ -925,6 +956,7 @@ class EventListWithDeadTimeFraction(EventList):
         :param  start_time: start time of the event list
         :param  stop_time: stop time of the event list
         :param  dead_time: an array of deadtime fraction
+        :param  bkg_bin_width: bin width to consider when fitting background
         :param  first_channel: where detchans begin indexing
         :param  quality: native pha quality flags
         :param  rsp_file: the response file corresponding to these events
@@ -952,6 +984,7 @@ class EventListWithDeadTimeFraction(EventList):
             instrument,
             verbose,
             edges,
+            bkg_bin_width,
         )
 
         if dead_time_fraction is not None:

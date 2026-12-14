@@ -971,6 +971,10 @@ class TimeSeries(object):
             store.attrs["unbinned"] = self._unbinned
             store.attrs["fit_method"] = self._fit_method_info["fit method"]
 
+            # read any extra items
+            for key, value in self._extra_background_attrs().items():
+                store.attrs[key] = value
+
         log.info(f"Saved fitted background to {filename_sanitized}")
 
     def restore_fit(self, filename):
@@ -1016,6 +1020,9 @@ class TimeSeries(object):
 
             self._fit_method_info["fit method"] = metadata["fit_method"]
 
+            # set any extra class specific attributes if any
+            self._restore_extra_attrs(metadata)
+
         # go thru and count the counts!
         log.debug("resest the poly form the file")
         self._poly_fit_exists = True
@@ -1047,3 +1054,10 @@ class TimeSeries(object):
         use_echans_stop=-1,
     ):
         raise NotImplementedError("must be implemented in subclass")
+
+    # following two are added so different background fit can be used for polpy purpose
+    def _extra_background_attrs(self) -> dict:
+        return {}
+
+    def _restore_extra_attrs(self, metadata):
+        return

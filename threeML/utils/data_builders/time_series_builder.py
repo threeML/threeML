@@ -1374,10 +1374,30 @@ class TimeSeriesBuilder(object):
         polrsp,
         restore_background=None,
         trigger_time=0.0,
+        bkg_bin_width=5.0,
         poly_order=-1,
         unbinned=True,
         verbose=True,
     ):
+        """Build a time series from POLAR/Daksha polarization event data.
+
+        :param name: name of the time series
+        :param polevents: path to the polarization event file
+        :param polrsp: path to the polarization response file
+        :param restore_background: optional saved background fit to restore
+        :param trigger_time: trigger time of the event file
+        :param bkg_bin_width: bin width in seconds used to build the background
+            polynomial fits (default 5 s). Must be positive and not longer than
+            the data duration; invalid values fall back to 1 s with an INFO message.
+            Per-channel counts are sparse at short bins, so check the light curve
+            and background fit for the chosen value
+        :param poly_order: background polynomial order, 0-4, or -1 for automatic
+            selection by the likelihood ratio test (default). Automatic selection
+            can choose high orders when bins are sparse, so verify the chosen order
+            against the background fit
+        :param unbinned: unused for polarization data
+        :param verbose: print progress information
+        """
         if not has_polpy:
             log.error("The PolPy module is not installed")
             raise RuntimeError()
@@ -1400,6 +1420,7 @@ class TimeSeriesBuilder(object):
             start_time=polarization_data.scattering_angle_time.min(),
             stop_time=polarization_data.scattering_angle_time.max(),
             dead_time_fraction=polarization_data.scattering_angle_dead_time_fraction,
+            bkg_bin_width=bkg_bin_width,
             verbose=verbose,
             first_channel=0,
             mission=polarization_data.mission,
