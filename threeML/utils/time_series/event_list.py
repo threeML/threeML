@@ -105,7 +105,7 @@ class EventList(TimeSeries):
 
         if bkg_bin_width <= 0:
             log.info(
-                "User defined bin width to fit background is -ve,"
+                "User defined bin width to fit background is not positive,"
                 "setting it to default 1 sec."
             )
             self._bkg_bin_width = 1.0
@@ -828,9 +828,7 @@ class EventList(TimeSeries):
             self._bkg_bin_width = metadata.get("bkg_bin_width")
         else:
             self._bkg_bin_width = 1.0
-            logger.info(
-                "Background fit bin width not found, setting it to default 1 sec."
-            )
+            log.info("Background fit bin width not found, setting it to default 1 sec.")
 
 
 class EventListWithDeadTime(EventList):
