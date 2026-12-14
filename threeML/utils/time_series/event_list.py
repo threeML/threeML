@@ -1,7 +1,6 @@
 import logging
 
 from builtins import range, zip
-from venv import logger
 
 __author__ = "grburgess"
 
@@ -104,14 +103,14 @@ class EventList(TimeSeries):
 
         self._temporal_binner = None
 
-        if bkg_bin_width < 0:
-            logger.info(
+        if bkg_bin_width <= 0:
+            log.info(
                 "User defined bin width to fit background is -ve,"
                 "setting it to default 1 sec."
             )
             self._bkg_bin_width = 1.0
         elif bkg_bin_width > (stop_time - start_time):
-            logger.info(
+            log.info(
                 "User defined bin width to fit background is "
                 "greater than total duration, setting it to default 1 sec."
             )
