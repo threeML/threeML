@@ -1447,6 +1447,20 @@ class TimeSeriesBuilder(object):
         stop=None,
         interval_name="_interval",
     ):
+        """Create PolarizationLike plugin(s) from the current selection or from time bins.
+
+        The background is the polynomial fit selected with
+        ``set_background_interval``. With ``from_bins=True`` it is re-evaluated
+        for each time bin.
+
+        :param from_bins: if True, return one plugin per time bin; otherwise
+            return a single plugin for the active time interval
+        :param start: optional start time of the bins; requires ``stop``
+        :param stop: optional stop time of the bins; requires ``start``
+        :param interval_name: suffix used in the plugin names for each bin
+        :return: a PolarizationLike, or a list of PolarizationLike when
+            ``from_bins=True``
+        """
         assert has_polpy, "you must have the PolPy module installed"
 
         assert issubclass(self._container_type, BinnedModulationCurve), (
@@ -1529,7 +1543,7 @@ class TimeSeriesBuilder(object):
                     pl = PolarizationLike(
                         name=f"{self._name}{interval_name}{i}",
                         observation=self._observed_spectrum,
-                        background=this_background_spectrum,
+                        background=self._background_spectrum,
                         response=response,
                         verbose=self._verbose,
                     )
