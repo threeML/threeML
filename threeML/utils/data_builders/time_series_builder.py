@@ -158,6 +158,9 @@ class TimeSeriesBuilder(object):
 
         self._default_unbinned = unbinned
 
+        # when True, the background is always fit binned, regardless of config
+        self._binned_only = False
+
         # try and restore the poly fit if requested
 
         if restore_poly_fit is not None:
@@ -306,6 +309,12 @@ class TimeSeriesBuilder(object):
         unbinned, kwargs = get_value_kwargs(
             "unbinned", bool, threeML_config.time_series.fit.unbinned, **kwargs
         )
+
+        if self._binned_only and unbinned:
+            log.warning(
+                f"Unbinned background fit is not supported for {self._name}; using binned"
+            )
+            unbinned = False
 
         bayes, kwargs = get_value_kwargs(
             "bayes", bool, threeML_config.time_series.fit.bayes, **kwargs
@@ -1376,7 +1385,6 @@ class TimeSeriesBuilder(object):
         trigger_time=0.0,
         bkg_bin_width=5.0,
         poly_order=-1,
-        unbinned=True,
         verbose=True,
     ):
         """Build a time series from POLAR/Daksha polarization event data.
@@ -1395,14 +1403,11 @@ class TimeSeriesBuilder(object):
             selection by the likelihood ratio test (default). Automatic selection
             can choose high orders when bins are sparse, so verify the chosen order
             against the background fit
-        :param unbinned: unused for polarization data
         :param verbose: print progress information
         """
         if not has_polpy:
             log.error("The PolPy module is not installed")
             raise RuntimeError()
-
-        # self._default_unbinned = unbinned
 
         # extract the polar varaibles
 
@@ -1428,17 +1433,21 @@ class TimeSeriesBuilder(object):
             edges=polarization_data.scattering_edges,
         )
 
-        return cls(
+        builder = cls(
             name,
             event_list,
             response=polrsp,
             poly_order=poly_order,
-            unbinned=unbinned,
             verbose=verbose,
             restore_poly_fit=restore_background,
             container_type=BinnedModulationCurve,
             pa_offset=pa_offset,
         )
+
+        # polarization analysis is binned only for now
+        builder._binned_only = True
+
+        return builder
 
     def to_polarizationlike(
         self,
