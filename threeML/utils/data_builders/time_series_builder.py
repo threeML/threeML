@@ -1336,7 +1336,6 @@ class TimeSeriesBuilder(object):
         restore_background=None,
         trigger_time=0.0,
         poly_order=-1,
-        unbinned=True,
         verbose=True,
     ):
         if not has_polpy:
@@ -1364,16 +1363,20 @@ class TimeSeriesBuilder(object):
             instrument=polarization_data.instrument,
         )
 
-        return cls(
+        builder = cls(
             name,
             event_list,
             response=specrsp,
             poly_order=poly_order,
-            unbinned=unbinned,
             verbose=verbose,
             restore_poly_fit=restore_background,
             container_type=BinnedSpectrumWithDispersion,
         )
+
+        # polarization spectra are used with polarization analysis, binned only for now
+        builder._binned_only = True
+
+        return builder
 
     @classmethod
     def from_polarization(
