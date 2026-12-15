@@ -1446,7 +1446,6 @@ class TimeSeriesBuilder(object):
         start=None,
         stop=None,
         interval_name="_interval",
-        extract_measured_background=False,
     ):
         assert has_polpy, "you must have the PolPy module installed"
 
@@ -1455,14 +1454,7 @@ class TimeSeriesBuilder(object):
             "from the wrong data type"
         )
 
-        def _select_background():
-            return (
-                self._measured_background_spectrum
-                if extract_measured_background
-                else self._background_spectrum
-            )
-
-        this_background_spectrum = _select_background()
+        this_background_spectrum = self._background_spectrum
 
         # PolarizationLike needs a background to model, exit if not provided.
         if this_background_spectrum is None:
@@ -1537,7 +1529,7 @@ class TimeSeriesBuilder(object):
                     pl = PolarizationLike(
                         name=f"{self._name}{interval_name}{i}",
                         observation=self._observed_spectrum,
-                        background=_select_background(),
+                        background=this_background_spectrum,
                         response=response,
                         verbose=self._verbose,
                     )
