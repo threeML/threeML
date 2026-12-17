@@ -485,8 +485,8 @@ class _AnalysisResults:
         self._n_free_parameters = len(optimized_model.free_parameters)
 
         assert samples.shape[1] == self._n_free_parameters, (
-            f"Number of free parameters ({samples.shape[1]}) and set of samples ({self._n_free_parameters}) "
-            "do not agree."
+            f"Number of free parameters ({samples.shape[1]}) and set of samples "
+            f"({self._n_free_parameters}) do not agree."
         )
 
         # NOTE: we clone the model so that whatever happens outside or after, this copy
@@ -562,9 +562,9 @@ class _AnalysisResults:
         :return: a RandomVariates instance
         """
 
-        assert param_path in self._optimized_model.free_parameters, (
-            f"Parameter {param_path} is not a free parameters of the model"
-        )
+        assert (
+            param_path in self._optimized_model.free_parameters
+        ), f"Parameter {param_path} is not a free parameters of the model"
 
         param_index = list(self._free_parameters.keys()).index(param_path)
 
@@ -1597,9 +1597,10 @@ class MLEResults(_AnalysisResults):
         expected_shape = (len(values), len(values))
 
         if covariance_matrix.shape != ():
-            assert (
-                covariance_matrix.shape == expected_shape
-            ), "Covariance matrix has wrong shape. " f"Got {covariance_matrix.shape}, should be {expected_shape}"
+            assert covariance_matrix.shape == expected_shape, (
+                "Covariance matrix has wrong shape. "
+                f"Got {covariance_matrix.shape}, should be {expected_shape}"
+            )
 
             if not np.all(np.isfinite(covariance_matrix)):
                 log.error("Covariance matrix contains Nan or inf. Cannot continue.")
