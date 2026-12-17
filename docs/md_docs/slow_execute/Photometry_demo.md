@@ -204,12 +204,44 @@ where we have converted the astromodels functions to wavelength properly.
 _ = jl.fit()
 ```
 
-We can now look at the fit in magnitude space or model space as with any plugin.
+### Plotting the fitted magnitudes
 
+`display_photometry_model_magnitudes()` compares the measured magnitudes with
+the predictions through each filter. It plots all photometry datasets in the
+analysis by default; use `data="GROND"` or a sequence of dataset names to
+select a subset.
+
+Pass options for `PhotometryLike.plot()` in `dataset_kwargs`, keyed by dataset
+name. For example, give the GROND model curve a custom label and adjust the
+model and data styling:
 
 ```python
-_=display_photometry_model_magnitudes(jl)
+plot = display_photometry_model_magnitudes(
+    jl,
+    data="GROND",
+    figsize=(8, 5),
+    show_residuals=True,
+    dataset_kwargs={
+        "GROND": {
+            "model_label": "GROND best fit",
+            "model_kwargs": {"linestyle": "--"},
+            "data_kwargs": {"markersize": 5},
+        },
+    },
+)
 ```
+
+Figure size, legend visibility, and residual-panel visibility are shared plot
+options. Photometry residuals are standardized by the measurement uncertainty;
+`ratio_residuals=True` is not supported. If you also supply a shared
+`model_kwargs` or `data_kwargs` at the top level, the corresponding per-dataset
+dictionary replaces it for that dataset.
+
+The function returns a `ResidualPlot`; use `plot.figure` to access the
+Matplotlib figure. To save it, call
+`plot.figure.savefig("grond-magnitude-fit.png", dpi=150)`.
+
+To see the fitted spectrum in model space, use `plot_spectra()`:
 
 ```python
 _ = plot_spectra(jl.results,flux_unit='erg/(cm2 s keV)',

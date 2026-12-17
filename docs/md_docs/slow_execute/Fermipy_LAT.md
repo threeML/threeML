@@ -201,6 +201,32 @@ jl.set_minimizer("minuit")
 res = jl.fit()
 ```
 
+### Plotting the fitted LAT counts
+
+`display_spectrum_model_counts()` can pass Fermipy-specific options to
+`FermipyLike.display_model()`. Use the dataset name (`"LAT"`) as the key in
+`dataset_kwargs` and the model source name as the value inside
+`primary_sources`. Here we highlight the Crab pulsar and hide the individual
+background-source curves.
+
+```python
+display_spectrum_model_counts(
+    jl,
+    data="LAT",
+    figsize=(9, 6),
+    dataset_kwargs={
+        "LAT": {
+            "primary_sources": ["PSR_J0534p2200"],
+            "show_background_sources": False,
+        },
+    },
+);
+```
+
+These are display settings; they do not change the fitted model.
+
+### Fit uncertainties
+
 Now let's compute the errors on the best fit parameters
 
 
