@@ -165,6 +165,7 @@ class ApacheDirectory(object):
             session.mount("http://", HTTPAdapter(max_retries=retries))
 
             this_request = session.get(remote_path, stream=True, timeout=timeout)
+            this_request.raise_for_status()
 
             # Figure out the size of the file
 
