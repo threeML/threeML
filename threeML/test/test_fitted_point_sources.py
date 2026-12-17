@@ -164,8 +164,8 @@ def test_differential_flux_batches_energy_grid(monkeypatch, make_model, componen
     results = BayesianResults(model, draws, {}, {}, log_probability)
     energies = np.array([10.0, 25.0, 100.0])
     flux_unit = u.erg / (u.cm**2 * u.s * u.keV)
-    monkeypatch.setattr(threeML_config.parallel, "use_parallel", False)
-    monkeypatch.setattr(threeML_config.point_source, "max_number_samples", len(draws))
+    monkeypatch.setitem(threeML_config.parallel, "use_parallel", False)
+    monkeypatch.setitem(threeML_config.point_source, "max_number_samples", len(draws))
 
     def fitted_flux(grid):
         return FittedPointSourceSpectralHandler(
