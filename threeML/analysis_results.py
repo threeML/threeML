@@ -1087,19 +1087,11 @@ class BayesianResults(_AnalysisResults):
 
         cmap = colormaps[corner_style.cmap.value]
 
-        try:
-            cmap.with_extremes(
-                under=corner_style.extremes,
-                over=corner_style.extremes,
-                bad=corner_style.extremes,
-            )
-            cmap.set_extremes(
-                under=corner_style.extremes,
-                over=corner_style.extremes,
-                bad=corner_style.extremes,
-            )
-        except Exception:
-            pass
+        cmap.with_extremes(
+            under=corner_style.extremes,
+            over=corner_style.extremes,
+            bad=corner_style.extremes,
+        )
 
         contourf_kwargs = dict(corner_style.contourf_kwargs)
         contourf_kwargs["cmap"] = cmap
