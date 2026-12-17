@@ -12,6 +12,7 @@ from joblib import Parallel, delayed
 from threeML.config import threeML_config
 
 from threeML.parallel.parallel_client import ParallelClient
+from threeML.random_variates import RandomVariates
 from threeML.utils.progress_bar import tqdm
 
 log = logging.getLogger(__name__)
@@ -27,6 +28,7 @@ class GenericFittedSourceHandler(object):
         confidence_level,
         equal_tailed,
         *independent_variable_range,
+        _batch_grid=False,
     ):
         """A generic 3ML fitted source  post-processor. This should be sub-
         classed in general.
@@ -38,6 +40,8 @@ class GenericFittedSourceHandler(object):
         :param confidence_level: the confidence level to compute error
         :param independent_variable_range: the range(s) of independent
             values to compute the new function over
+        :param _batch_grid: evaluate a pointwise function on its full 1-D grid
+            for each parameter draw
         """
 
         # bind the class properties
@@ -61,12 +65,24 @@ class GenericFittedSourceHandler(object):
 
         self._out_shape = tuple(map(len, self._independent_variable_range))
 
-        # construct the propagated function
+        arguments = self._get_propagation_arguments()
+        if (
+            _batch_grid
+            and len(self._out_shape) == 1
+            and self._out_shape[0] > 1
+            and not threeML_config.parallel.use_parallel
+        ):
+            variates = self._evaluate_grid(arguments)
+        else:
+            variates = self._evaluate(arguments)
 
-        self._build_propagated_function()
-
-        # fold the function through its independent values
-        self._evaluate()
+        self._propagated_variates = VariatesContainer(
+            variates,
+            self._out_shape,
+            self._cl,
+            self._transform,
+            self._equal_tailed,
+        )
 
     def __add__(self, other):
         """The basics of adding are handled in the VariatesContainer
@@ -103,11 +119,8 @@ class GenericFittedSourceHandler(object):
     def update_tag(self, tag, value):
         pass
 
-    def _build_propagated_function(self):
-        """Builds a propagated function using RandomVariates propagation.
-
-        :return:
-        """
+    def _get_propagation_arguments(self):
+        """Gather fixed values and aligned draws for the free parameters."""
 
         arguments = {}
 
@@ -142,9 +155,6 @@ class GenericFittedSourceHandler(object):
             if par.free:
                 this_variate = self._analysis_results.get_variates(par.path)
 
-                # Do not use more than 1000 values (would make computation too slow for
-                # nothing)
-
                 if len(this_variate) > threeML_config.point_source.max_number_samples:
                     this_variate = this_variate[choices]
 
@@ -155,17 +165,34 @@ class GenericFittedSourceHandler(object):
 
                 arguments[name] = par.value
 
-        # create the propagtor
+        return arguments
 
-        self._propagated_function = self._analysis_results.propagate(
+    def _evaluate_grid(self, arguments):
+        """Evaluate the full grid once per draw and return samples per grid point."""
+        (grid,) = self._independent_variable_range
+        sampled_parameters = {
+            name: variate.samples.tolist()
+            for name, variate in arguments.items()
+            if isinstance(variate, RandomVariates)
+        }
+        names, columns = zip(*sampled_parameters.items())
+        n_draws = len(columns[0])
+        samples = np.empty((len(grid), n_draws))
+        parameters = arguments.copy()
+
+        with use_astromodels_memoization(False):
+            draws = tqdm(zip(*columns), total=n_draws, desc="Propagating errors")
+            for index, draw in enumerate(draws):
+                parameters.update(zip(names, draw))
+                samples[:, index] = self._function(grid, **parameters)
+
+        return [RandomVariates(row) for row in samples]
+
+    def _evaluate(self, arguments):
+        """Propagate a scalar-valued function over its independent variables."""
+        propagated_function = self._analysis_results.propagate(
             self._function, **arguments
         )
-
-    def _evaluate(self):
-        """Calculate the best or mean fit of the new function or quantity.
-
-        :return:
-        """
         # if there are independent variables
         if self._independent_variable_range:
             variates = []
@@ -180,7 +207,7 @@ class GenericFittedSourceHandler(object):
                     if threeML_config.parallel.use_parallel:
 
                         def execute(v):
-                            return self._propagated_function(*v)
+                            return propagated_function(*v)
 
                         client = ParallelClient()
 
@@ -195,25 +222,15 @@ class GenericFittedSourceHandler(object):
 
                     else:
                         for v in tqdm(variables, desc="Propagating errors"):
-                            variates.append(self._propagated_function(*v))
+                            variates.append(propagated_function(*v))
 
                 else:
                     for v in variables:
-                        variates.append(self._propagated_function(*v))
+                        variates.append(propagated_function(*v))
 
-        # otherwise just evaluate
-        else:
-            variates = self._propagated_function()
+            return variates
 
-        # create a variates container
-
-        self._propagated_variates = VariatesContainer(
-            variates,
-            self._out_shape,
-            self._cl,
-            self._transform,
-            self._equal_tailed,
-        )
+        return propagated_function()
 
     @property
     def values(self):

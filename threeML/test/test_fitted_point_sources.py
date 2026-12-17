@@ -3,6 +3,7 @@ from builtins import zip
 
 import astropy.units as u
 import matplotlib.pyplot as plt
+import numpy as np
 import pytest
 from astromodels import (
     Blackbody,
@@ -13,11 +14,17 @@ from astromodels import (
     Powerlaw,
     Uniform_prior,
 )
+from astromodels.functions.function import Function
 
 from threeML import BayesianAnalysis, JointLikelihood, plot_spectra
+from threeML.analysis_results import BayesianResults
+from threeML.config import threeML_config
 from threeML.io.calculate_flux import _calculate_point_source_flux
 from threeML.io.package_data import get_path_of_data_dir
-from threeML.utils.fitted_objects.fitted_point_sources import InvalidUnitError
+from threeML.utils.fitted_objects.fitted_point_sources import (
+    FittedPointSourceSpectralHandler,
+    InvalidUnitError,
+)
 
 # Init some globals
 
@@ -139,6 +146,49 @@ def analysis_to_test(data_list_bn090217206_nai6):
     ]
 
     return analysis_to_test
+
+
+@pytest.mark.parametrize(
+    "make_model, component",
+    [
+        (make_simple_model, None),
+        (make_components_model, None),
+        (make_components_model, "Powerlaw"),
+    ],
+)
+def test_differential_flux_batches_energy_grid(monkeypatch, make_model, component):
+    model = make_model()
+    parameter_values = np.array([par.value for par in model.free_parameters.values()])
+    draws = np.linspace(0.8, 1.2, 5)[:, None] * parameter_values
+    log_probability = np.zeros(len(draws))
+    results = BayesianResults(model, draws, {}, {}, log_probability)
+    energies = np.array([10.0, 25.0, 100.0])
+    flux_unit = u.erg / (u.cm**2 * u.s * u.keV)
+    monkeypatch.setattr(threeML_config.parallel, "use_parallel", False)
+    monkeypatch.setattr(threeML_config.point_source, "max_number_samples", len(draws))
+
+    def fitted_flux(grid):
+        return FittedPointSourceSpectralHandler(
+            results, "bn090217206", grid, u.keV, flux_unit, component=component
+        )
+
+    scalar = [fitted_flux([energy]) for energy in energies]
+    original_evaluate_at = Function.evaluate_at
+    evaluated_grids = []
+
+    def record_grid(self, grid, **parameters):
+        evaluated_grids.append(grid)
+        return original_evaluate_at(self, grid, **parameters)
+
+    monkeypatch.setattr(Function, "evaluate_at", record_grid)
+    batched = fitted_flux(energies)
+
+    np.testing.assert_array_equal(evaluated_grids, np.tile(energies, (len(draws), 1)))
+    for attribute in ("samples", "average", "median", "lower_error", "upper_error"):
+        actual = getattr(batched, attribute)
+        expected = np.concatenate([getattr(flux, attribute) for flux in scalar])
+        assert actual.unit == expected.unit == flux_unit
+        np.testing.assert_allclose(actual.value, expected.value, rtol=1e-12, atol=0)
 
 
 def test_fitted_point_source_plotting(analysis_to_test):
