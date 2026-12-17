@@ -1,5 +1,3 @@
-from builtins import range
-
 __author__ = "grburgess"
 
 import numpy as np
@@ -11,21 +9,21 @@ REVERSE_CMAP = ["summer", "autumn", "winter", "spring", "copper"]
 
 # clip some colormaps so the colors aren't too light
 
-CMAP_RANGE = dict(
-    gray={"start": 200, "stop": 0},
-    Blues={"start": 60, "stop": 255},
-    Oranges={"start": 100, "stop": 255},
-    OrRd={"start": 60, "stop": 255},
-    BuGn={"start": 60, "stop": 255},
-    PuRd={"start": 60, "stop": 255},
-    YlGn={"start": 60, "stop": 255},
-    YlGnBu={"start": 60, "stop": 255},
-    YlOrBr={"start": 60, "stop": 255},
-    YlOrRd={"start": 60, "stop": 255},
-    hot={"start": 230, "stop": 0},
-    bone={"start": 200, "stop": 0},
-    pink={"start": 160, "stop": 0},
-)
+CMAP_RANGE = {
+    "gray": {"start": 200, "stop": 0},
+    "Blues": {"start": 60, "stop": 255},
+    "Oranges": {"start": 100, "stop": 255},
+    "OrRd": {"start": 60, "stop": 255},
+    "BuGn": {"start": 60, "stop": 255},
+    "PuRd": {"start": 60, "stop": 255},
+    "YlGn": {"start": 60, "stop": 255},
+    "YlGnBu": {"start": 60, "stop": 255},
+    "YlOrBr": {"start": 60, "stop": 255},
+    "YlOrRd": {"start": 60, "stop": 255},
+    "hot": {"start": 230, "stop": 0},
+    "bone": {"start": 200, "stop": 0},
+    "pink": {"start": 160, "stop": 0},
+}
 
 
 def cmap_intervals(length=50, cmap="YlOrBr", start=None, stop=None):
@@ -71,9 +69,9 @@ def cmap_intervals(length=50, cmap="YlOrBr", start=None, stop=None):
 
         return cmap_list
 
-    crange = CMAP_RANGE.get(cmap, dict(start=0, stop=255))
+    crange = CMAP_RANGE.get(cmap, {"start": 0, "stop": 255})
     if cmap in REVERSE_CMAP:
-        crange = dict(start=crange["stop"], stop=crange["start"])
+        crange = {"start": crange["stop"], "stop": crange["start"]}
     if start is not None:
         crange["start"] = start
     if stop is not None:

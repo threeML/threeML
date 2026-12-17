@@ -278,6 +278,6 @@ class ResidualPlot:
         self._fig.subplots_adjust(hspace=0)
 
         if invert_y:
-            self._data_axis.set_ylim(self._data_axis.get_ylim()[::-1])
+            self._data_axis.yaxis.set_inverted(True)
 
         return self._fig
