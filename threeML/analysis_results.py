@@ -1015,8 +1015,9 @@ class BayesianResults(_AnalysisResults):
 
     def corner_plot(
         self,
-        renamed_parameters: Optional[Dict] = None,
-        components: Optional[List] = None,
+        renamed_parameters: dict | None = None,
+        components: list | None = None,
+        inferred_parameters: dict | None = None,
         **kwargs,
     ):
         """Produce the corner plot showing the marginal distributions in one
@@ -1029,6 +1030,10 @@ class BayesianResults(_AnalysisResults):
             path of the parameter
         :param components: a python list of parameter paths to use in
             the corner plot
+        :param inferred_parameters: an optional dictionary that can be used to plot
+            inferred paramerts that can be caluclated out of the actually sampled ones.
+            key is the parameter name and the value needs to be a numpy array, with len
+            same as the other samples.
         :param kwargs: arguments to be passed to the corner function
         :return: a matplotlib.figure instance
         """
@@ -1067,14 +1072,10 @@ class BayesianResults(_AnalysisResults):
 
             # If the user has provided custom names, use them
 
-            if renamed_parameters is not None:
+            if renamed_parameters is not None and parameter_name in renamed_parameters:
                 # Hopefully this doesn't break backward compatibility --
                 # parameter.path == keys in _free_parameters
-                if parameter_name in renamed_parameters:
-                    labels[-1] = renamed_parameters[parameter_name]
-
-            # priors.append(
-            #    self._optimized_model.parameters[parameter_name].prior)
+                labels[-1] = renamed_parameters[parameter_name]
 
         corner_style = threeML_config.bayesian.corner_style
 
@@ -1088,6 +1089,20 @@ class BayesianResults(_AnalysisResults):
 
         contourf_kwargs = dict(corner_style.contourf_kwargs)
         contourf_kwargs["cmap"] = cmap
+
+        if inferred_parameters is not None:
+            new_samples = np.empty(
+                (samples.shape[0], samples.shape[1] + len(inferred_parameters)),
+                dtype=np.float64,
+            )
+            new_samples[:, : samples.shape[1]] = samples
+            for c, (k, v) in enumerate(inferred_parameters.items()):
+                assert v.shape == samples.shape[0], (
+                    f"{k} samples have shape {v.shape} but need to "
+                    f"have {samples.shape[0]}"
+                )
+                new_samples[:, samples.shape[1] + c] = v
+                labels.append(k)
 
         # default arguments
         default_args = {
