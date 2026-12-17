@@ -302,6 +302,9 @@ class PhotometryLike(XYLike):
         :returns:
         """
 
+        if kwargs.pop("ratio_residuals", False):
+            raise ValueError("Photometry does not support ratio_residuals=True")
+
         _default_model_kwargs = dict(color=model_color, alpha=1)
 
         _sub_menu = threeML_config.plotting.residual_plot

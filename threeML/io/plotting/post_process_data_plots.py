@@ -1,9 +1,8 @@
+from collections.abc import Mapping
 from importlib.util import find_spec
 import logging
 
 import matplotlib.pyplot as plt
-import numpy as np
-from matplotlib import colormaps
 
 import threeML.plugins.PhotometryLike as photolike
 import threeML.plugins.SpectrumLike as speclike
@@ -43,14 +42,55 @@ log = logging.getLogger(__name__)
 NO_REBIN = 1e-99
 
 
-def display_spectrum_model_counts(analysis, data=(), **kwargs):
+def _validate_dataset_kwargs(dataset_kwargs, data_list):
+    if dataset_kwargs is None:
+        return {}
+    if not isinstance(dataset_kwargs, Mapping):
+        raise TypeError(
+            "dataset_kwargs must be a mapping from dataset names to options"
+        )
+
+    shared_options = {
+        "data_per_plot",
+        "model_subplot",
+        "ratio_residuals",
+        "show_legend",
+        "show_residuals",
+    }
+    data_names = set(data_list.keys())
+    for name, options in dataset_kwargs.items():
+        if name not in data_names:
+            raise ValueError(f"Unknown dataset {name!r} in dataset_kwargs")
+        if not isinstance(options, Mapping):
+            raise TypeError(f"dataset_kwargs[{name!r}] must be a mapping")
+        if any(not isinstance(option, str) for option in options):
+            raise TypeError(f"dataset_kwargs[{name!r}] must use string option names")
+        reserved = shared_options.intersection(options)
+        if reserved:
+            names = ", ".join(sorted(reserved))
+            raise ValueError(
+                f"Shared options in dataset_kwargs[{name!r}]: {names}. "
+                "Pass them to the plotting function directly."
+            )
+
+    return dataset_kwargs
+
+
+def display_spectrum_model_counts(analysis, data=(), *, dataset_kwargs=None, **kwargs):
     """Display the fitted model count spectrum of one or more Spectrum plugins.
 
     NOTE: all parameters passed as keyword arguments that are not in the list below,
     will be passed as keyword arguments to the plt.subplots() constructor. So for
     example, you can specify the size of the figure using figsize = (20,10)
 
-    :param args: one or more instances of Spectrum plugin
+    :param analysis: Fitted analysis containing the datasets to plot.
+    :param data: Dataset names to plot. Defaults to all supported datasets.
+    :param dataset_kwargs: Mapping from dataset names to keyword arguments for
+        that plugin's ``display_model``. These override the options otherwise
+        passed to the plugin, including whole style dictionaries such as
+        ``model_kwargs``. Pass shared axes, residual, and legend options to
+        this function directly. Entries for known datasets outside ``data``
+        are unused.
     :param min_rate: (optional) rebin to keep this minimum rate in each channel
     (if possible). If one number is provided, the same minimum rate is used for each
     dataset, otherwise a list can be provided with the minimum rate for each dataset
@@ -77,14 +117,17 @@ def display_spectrum_model_counts(analysis, data=(), **kwargs):
     :param background_colors: (optional) a tuple or list with the color for each
     background
     :param background_color: (optional) color for all backgrounds
-    :return: figure instance
+    :return: Matplotlib figure, or a list of figures when split by ``data_per_plot``.
     """
+
+    dataset_kwargs = _validate_dataset_kwargs(dataset_kwargs, analysis.data_list)
 
     # If the user supplies a subset of the data, we will use that
 
     if not data:
         data_keys = list(analysis.data_list.keys())
-
+    elif isinstance(data, str):
+        data_keys = (data,)
     else:
         data_keys = data
 
@@ -115,14 +158,9 @@ def display_spectrum_model_counts(analysis, data=(), **kwargs):
                 )
 
     if not new_data_keys:
-        log.error(
-            "There were no valid SpectrumLike or FermiLATLike data requested for "
-            "plotting. Please use the detector names in the data list"
-        )
-
-        RuntimeError(
-            "There were no valid SpectrumLike or FermiLATLike data requested for "
-            "plotting. Please use the detector names in the data list"
+        raise ValueError(
+            "No supported spectrum datasets selected. "
+            "Use the dataset names in analysis.data_list."
         )
 
     data_keys = new_data_keys
@@ -199,6 +237,8 @@ def display_spectrum_model_counts(analysis, data=(), **kwargs):
 
     if "data_per_plot" in kwargs:
         data_per_plot = int(kwargs.pop("data_per_plot"))
+        if data_per_plot < 1:
+            raise ValueError("data_per_plot must be positive")
     else:
         data_per_plot = len(data_keys)
 
@@ -292,9 +332,7 @@ def display_spectrum_model_counts(analysis, data=(), **kwargs):
     if "background_color" in kwargs:
         background_colors = [kwargs.pop("background_color")] * len(data_keys)
 
-    ratio_residuals = False
-    if "ratio_residuals" in kwargs:
-        ratio_residuals = bool(kwargs["ratio_residuals"])
+    ratio_residuals = bool(kwargs.pop("ratio_residuals", False))
 
     if "model_labels" in kwargs:
         model_labels = kwargs.pop("model_labels")
@@ -344,149 +382,91 @@ def display_spectrum_model_counts(analysis, data=(), **kwargs):
     if "model_kwargs" in kwargs:
         model_kwargs = kwargs.pop("model_kwargs")
 
-    if len(data_keys) <= data_per_plot:
-        # If less than data_per_plot detectors need to be plotted,
-        # just plot it in one plot
-        residual_plot = ResidualPlot(show_residuals=show_residuals, **kwargs)
+    n_plots = (len(data_keys) + data_per_plot - 1) // data_per_plot
 
-        axes = residual_plot.axes
+    plots = [
+        ResidualPlot(
+            show_residuals=show_residuals, ratio_residuals=ratio_residuals, **kwargs
+        )
+        for _ in range(n_plots)
+    ]
 
-        # go thru the detectors
-        for (
-            key,
-            data_color,
-            model_color,
-            background_color,
-            min_rate,
-            model_label,
-            background_label,
-        ) in zip(
-            data_keys,
-            data_colors,
-            model_colors,
-            background_colors,
-            min_rates,
-            model_labels,
-            background_labels,
-        ):
-            # NOTE: we use the original (unmasked) vectors because we need to rebin
-            # ourselves the data later on
+    datasets = zip(
+        data_keys,
+        data_colors,
+        model_colors,
+        background_colors,
+        min_rates,
+        model_labels,
+        background_labels,
+    )
+    for index, (
+        key,
+        data_color,
+        model_color,
+        background_color,
+        min_rate,
+        model_label,
+        background_label,
+    ) in enumerate(datasets):
+        plot = plots[index // data_per_plot]
+        plugin_kwargs = dict(
+            data_color=data_color,
+            model_color=model_color,
+            min_rate=min_rate,
+            step=step,
+            show_residuals=show_residuals,
+            show_data=show_data,
+            show_legend=show_legend,
+            ratio_residuals=ratio_residuals,
+            model_label=model_label,
+            model_subplot=plot.axes,
+            show_background=show_background,
+            source_only=source_only,
+            background_color=background_color,
+            background_label=background_label,
+            model_kwargs=model_kwargs,
+            data_kwargs=data_kwargs,
+        )
+        plugin_kwargs.update(dataset_kwargs.get(key, {}))
+        analysis.data_list[key].display_model(**plugin_kwargs)
 
-            data = analysis.data_list[key]  # type: speclike
-
-            data.display_model(
-                data_color=data_color,
-                model_color=model_color,
-                min_rate=min_rate,
-                step=step,
-                show_residuals=show_residuals,
-                show_data=show_data,
-                show_legend=show_legend,
-                ratio_residuals=ratio_residuals,
-                model_label=model_label,
-                model_subplot=axes,
-                show_background=show_background,
-                source_only=source_only,
-                background_color=background_color,
-                background_label=background_label,
-                model_kwargs=model_kwargs,
-                data_kwargs=data_kwargs,
-            )
-
-        return residual_plot.figure
-
-    else:
-        # Too many detectors to plot everything in one plot... Make indivi.
-        # plots with data_per_plot dets per plot
-
-        # How many plots do we need?
-        n_plots = int(np.ceil(1.0 * len(data_keys) / data_per_plot))
-
-        plots = []
-        for i in range(n_plots):
-            plots.append(ResidualPlot(show_residuals=show_residuals, **kwargs))
-
-        # go thru the detectors
-        for j, (
-            key,
-            data_color,
-            model_color,
-            background_color,
-            min_rate,
-            model_label,
-            background_label,
-        ) in enumerate(
-            zip(
-                data_keys,
-                data_colors,
-                model_colors,
-                background_colors,
-                min_rates,
-                model_labels,
-                background_labels,
-            )
-        ):
-            axes = [
-                plots[int(j / data_per_plot)].data_axis,
-                plots[int(j / data_per_plot)].residual_axis,
-            ]
-            # NOTE: we use the original (unmasked) vectors because we need to rebin
-            # ourselves the data later on
-
-            data = analysis.data_list[key]  # type: speclike
-
-            data.display_model(
-                data_color=data_color,
-                model_color=model_color,
-                min_rate=min_rate,
-                step=step,
-                show_residuals=show_residuals,
-                show_data=show_data,
-                show_legend=show_legend,
-                ratio_residuals=ratio_residuals,
-                model_label=model_label,
-                model_subplot=axes,
-                show_background=show_background,
-                source_only=source_only,
-                background_color=background_color,
-                background_label=background_label,
-            )
-
-        figs = []
-        for p in plots:
-            figs.append(p.figure)
-
-        return figs
+    if n_plots == 1:
+        return plots[0].figure
+    return [plot.figure for plot in plots]
 
 
-def display_photometry_model_magnitudes(analysis, data=(), **kwargs):
-    """Display the fitted model count spectrum of one or more Spectrum plugins.
+def display_photometry_model_magnitudes(
+    analysis, data=(), *, dataset_kwargs=None, **kwargs
+):
+    """Display the fitted model magnitudes of one or more photometry plugins.
 
-    NOTE: all parameters passed as keyword arguments that are not in the list below,
-    will be passed as keyword arguments to the plt.subplots() constructor. So for
-    example, you can specify the size of the figure using figsize = (20,10)
-
-    :param args: one or more instances of Spectrum plugin
-    :param min_rate: (optional) rebin to keep this minimum rate in each channel (if
-    possible). If one number is provided, the same minimum rate is used for each
-    dataset, otherwise a list can be provided with the minimum rate for each dataset
-    :param data_cmap: (str) (optional) the color map used to extract automatically the
-    colors for the data
-    :param model_cmap: (str) (optional) the color map used to extract automatically the
-    colors for the models
-    :param data_colors: (optional) a tuple or list with the color for each dataset
-    :param model_colors: (optional) a tuple or list with the color for each folded model
-    :param show_legend: (optional) if True (default), shows a legend
-    :param step: (optional) if True (default), show the folded model as steps, if False,
-    the folded model is plotted with linear interpolation between each bin
-    :return: figure instance
+    :param analysis: Fitted analysis containing the datasets to plot.
+    :param data: Dataset names to plot. Defaults to all photometry datasets.
+    :param dataset_kwargs: Mapping from dataset names to keyword arguments for
+        that plugin's ``plot`` method (for example ``model_label`` or
+        ``show_data``). These override the options otherwise passed to the plugin,
+        including whole style dictionaries such as ``model_kwargs``. Pass shared
+        axes, residual, and legend options to this function directly. Entries for
+        known datasets outside ``data`` are unused.
+    :param kwargs: Shared plot options, such as ``data_cmap``, ``model_cmap``,
+        ``model_kwargs``, ``data_kwargs``, ``show_residuals`` and ``show_legend``.
+        Photometry supports standardized residuals, so ``ratio_residuals=True``
+        is invalid. Other options, such as ``figsize``, are used to create the figure.
+    :return: The shared ``ResidualPlot``.
     """
+
+    dataset_kwargs = _validate_dataset_kwargs(dataset_kwargs, analysis.data_list)
+
+    if kwargs.pop("ratio_residuals", False):
+        raise ValueError("Photometry does not support ratio_residuals=True")
 
     # If the user supplies a subset of the data, we will use that
 
     if not data:
         data_keys = list(analysis.data_list.keys())
-
+    elif isinstance(data, str):
+        data_keys = (data,)
     else:
         data_keys = data
 
@@ -502,14 +482,14 @@ def display_photometry_model_magnitudes(analysis, data=(), **kwargs):
 
             else:
                 custom_warnings.warn(
-                    "Dataset %s is not of the Photometery kind. Cannot be plotted by "
+                    "Dataset %s is not a photometry dataset. Cannot be plotted by "
                     "display_photometry_model_magnitudes" % key
                 )
 
     if not new_data_keys:
-        RuntimeError(
-            "There were no valid Photometry data requested for plotting. Please use the"
-            " detector names in the data list"
+        raise ValueError(
+            "No supported photometry datasets selected. "
+            "Use the dataset names in analysis.data_list."
         )
 
     data_keys = new_data_keys
@@ -543,7 +523,7 @@ def display_photometry_model_magnitudes(analysis, data=(), **kwargs):
         show_legend = bool(kwargs.pop("show_legend"))
 
     if "data_cmap" in kwargs:
-        data_cmap = colormaps[kwargs.pop("data_cmap")]
+        data_cmap = kwargs.pop("data_cmap")
         data_colors = cmap_intervals(len(data_keys), data_cmap)
 
     if "model_cmap" in kwargs:
@@ -582,24 +562,18 @@ def display_photometry_model_magnitudes(analysis, data=(), **kwargs):
 
     residual_plot = ResidualPlot(show_residuals=show_residuals, **kwargs)
 
-    if "model_subplot" in kwargs:
-        kwargs.pop("model_subplot")
-
-    axes = residual_plot.axes
-
     # go thru the detectors
     for key, data_color, model_color in zip(data_keys, data_colors, model_colors):
-        data: photolike.PhotometryLike = analysis.data_list[key]
-
-        data.plot(
-            model_subplot=axes,
+        plugin_kwargs = dict(
+            model_subplot=residual_plot.axes,
             model_color=model_color,
             data_color=data_color,
             model_kwargs=model_kwargs,
             data_kwargs=data_kwargs,
             show_residuals=show_residuals,
             show_legend=show_legend,
-            **kwargs,
         )
+        plugin_kwargs.update(dataset_kwargs.get(key, {}))
+        analysis.data_list[key].plot(**plugin_kwargs)
 
     return residual_plot
