@@ -206,7 +206,7 @@ def test_fitted_point_source_plotting(analysis_to_test):
         "num_ene": 5,
         "show_legend": False,
         "fit_cmap": "jet",
-        "countor_cmap": "jet",
+        "contour_cmap": "jet",
         "sum_sources": True,
     }
 
@@ -243,8 +243,13 @@ def test_fitted_point_source_flux_calculations(analysis_to_test):
 def test_units_on_energy_range(analysis_to_test):
     _ = plot_spectra(analysis_to_test[0], ene_min=1.0 * u.keV, ene_max=1 * u.MeV)
 
-    with pytest.raises(RuntimeError):
+    with pytest.raises(TypeError, match="ene_min and ene_max"):
         plot_spectra(analysis_to_test[0], ene_min=1.0, ene_max=1 * u.MeV)
 
-    with pytest.raises(RuntimeError):
+    with pytest.raises(TypeError, match="ene_min and ene_max"):
         plot_spectra(analysis_to_test[0], ene_min=1.0 * u.keV, ene_max=1.0)
+
+
+def test_plot_spectra_rejects_unknown_keywords():
+    with pytest.raises(TypeError, match="countor_cmap"):
+        plot_spectra(countor_cmap="jet")

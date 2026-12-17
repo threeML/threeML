@@ -12,7 +12,6 @@ from threeML.io.calculate_flux import (
     _collect_sums_into_dictionaries,
     _setup_analysis_dictionaries,
 )
-
 from threeML.io.package_data import get_path_of_data_file
 from threeML.io.plotting.cmap_cycle import cmap_intervals
 
@@ -23,130 +22,151 @@ if threeML_config.plotting.use_threeml_style:
 log = logging.getLogger(__name__)
 
 
+class _ConfigDefault:
+    def __repr__(self):
+        return "USE_CONFIG"
+
+
+_USE_CONFIG = _ConfigDefault()
+
+
 def plot_point_source_spectra(*analysis_results, **kwargs):
     log.error("plot_point_source_spectra() has been replaced by plot_spectra().")
     return plot_spectra(*analysis_results, **kwargs)
 
 
-def plot_spectra(*analysis_results, **kwargs) -> plt.Figure:
-    """Plotting routine for fitted point source spectra.
+def plot_spectra(
+    *analysis_results,
+    sources_to_use=(),
+    include_extended=False,
+    use_components=False,
+    components_to_use=(),
+    sum_sources=False,
+    energy_unit=_USE_CONFIG,
+    flux_unit=_USE_CONFIG,
+    ene_min=_USE_CONFIG,
+    ene_max=_USE_CONFIG,
+    num_ene=_USE_CONFIG,
+    best_fit="median",
+    show_contours=True,
+    confidence_level=0.68,
+    equal_tailed=True,
+    fit_cmap=_USE_CONFIG,
+    contour_cmap=_USE_CONFIG,
+    fit_colors=None,
+    contour_colors=None,
+    plot_style_kwargs=_USE_CONFIG,
+    contour_style_kwargs=_USE_CONFIG,
+    show_legend=_USE_CONFIG,
+    legend_kwargs=_USE_CONFIG,
+    subplot=None,
+    xscale="log",
+    yscale="log",
+) -> plt.Figure:
+    """Plot fitted source spectra.
 
-    :param analysis_results: fitted JointLikelihood or BayesianAnalysis
-        objects
-    :param sources_to_use: (optional) list of PointSource string names
-        to plot from the analysis
-    :param energy_unit: (optional) astropy energy unit in string form
-        (can also be frequency)
-    :param flux_unit: (optional) astropy flux unit in string form
-    :param confidence_level: (optional) confidence level to use
-        (default: 0.68)
-    :param ene_min: (optional) minimum energy to plot
-    :param ene_max: (optional) maximum energy to plot
-    :param num_ene: (optional) number of energies to plot
-    :param use_components: (optional) True or False to plot the spectral
-        components
-    :param components_to_use: (optional) list of string names of the
-        components to plot: including 'total' will also plot the total
-        spectrum
-    :param sum_sources: (optional) sum over all the MLE and Bayesian sources
-    :param show_contours: (optional) True or False to plot the contour
-        region
-    :param plot_style_kwargs: (optional) dictionary of MPL plot styling
-        for the best fit curve
-    :param contour_style_kwargs: (optional) dictionary of MPL plot
-        styling for the contour regions
-    :param fit_cmap: MPL color map to iterate over for plotting multiple
-        analyses
-    :param contour_cmap: MPL color map to iterate over for plotting
-        contours for multiple analyses
-    :param subplot: subplot to use
-    :param xscale: 'log' or 'linear'
-    :param yscale: 'log' or 'linear'
-    :param include_extended: True or False, also plot extended source
-        spectra.
-    :return:
+    Options marked ``USE_CONFIG`` default to the current settings in
+    ``threeML_config.model_plot.point_source_plot``.
+
+    :param analysis_results: One or more results objects from fitted analyses,
+        such as ``jl.results`` or ``bayes.results``.
+    :param sources_to_use: Source names to plot. An empty selection uses all
+        eligible sources.
+    :param include_extended: Also plot extended source spectra.
+    :param use_components: Plot individual spectral components.
+    :param components_to_use: Component names to plot when ``use_components``
+        is true. An empty selection uses all components; include ``"total"``
+        to also plot the total spectrum.
+    :param sum_sources: Sum spectra separately for MLE and Bayesian results.
+    :param energy_unit: Astropy spectral unit for the x-axis (e.g. ``"keV"``
+        or ``"Hz"``).
+    :param flux_unit: Astropy flux unit for the y-axis.
+    :param ene_min: Lower spectral bound, as a number in ``energy_unit`` or
+        an Astropy Quantity. Both bounds must be numbers or both Quantities.
+    :param ene_max: Upper spectral bound, in the same form as ``ene_min``.
+    :param num_ene: Number of points at which to evaluate the spectra.
+    :param best_fit: Statistic for the central curve: ``"median"`` or
+        ``"average"``.
+    :param show_contours: Show uncertainty bands.
+    :param confidence_level: Fraction to use for the uncertainty intervals.
+    :param equal_tailed: Use equal-tailed Bayesian intervals. If false, use
+        highest posterior density intervals.
+    :param fit_cmap: Matplotlib colormap name for the central curves.
+    :param contour_cmap: Matplotlib colormap name for the uncertainty bands.
+    :param fit_colors: Override ``fit_cmap`` with one color string or a list
+        of colors for individual curves. Applies when ``sum_sources`` is false.
+    :param contour_colors: Override ``contour_cmap`` with one color string or
+        a list of colors for individual bands. Applies when ``sum_sources``
+        is false.
+    :param plot_style_kwargs: Styling options passed to Matplotlib's ``plot``.
+    :param contour_style_kwargs: Styling options passed to ``fill_between``.
+    :param show_legend: Show the legend.
+    :param legend_kwargs: Options passed to Matplotlib's ``legend``.
+    :param subplot: Existing Matplotlib Axes to plot on, if supplied.
+    :param xscale: X-axis scale, typically ``"log"`` or ``"linear"``.
+    :param yscale: Y-axis scale, typically ``"log"`` or ``"linear"``.
+    :return: Matplotlib figure containing the spectra.
     """
 
     # allow matplotlib to plot quantities to the access
 
     quantity_support()
 
-    _sub_menu = threeML_config.model_plot.point_source_plot
+    config = threeML_config.model_plot.point_source_plot
+    if energy_unit is _USE_CONFIG:
+        energy_unit = config.ene_unit
+    if flux_unit is _USE_CONFIG:
+        flux_unit = config.flux_unit
+    if ene_min is _USE_CONFIG:
+        ene_min = config.emin
+    if ene_max is _USE_CONFIG:
+        ene_max = config.emax
+    if num_ene is _USE_CONFIG:
+        num_ene = config.num_ene
+    if fit_cmap is _USE_CONFIG:
+        fit_cmap = config.fit_cmap.value
+    if contour_cmap is _USE_CONFIG:
+        contour_cmap = config.contour_cmap.value
+    if plot_style_kwargs is _USE_CONFIG:
+        plot_style_kwargs = config.plot_style
+    if contour_style_kwargs is _USE_CONFIG:
+        contour_style_kwargs = config.contour_style
+    if show_legend is _USE_CONFIG:
+        show_legend = config.show_legend
+    if legend_kwargs is _USE_CONFIG:
+        legend_kwargs = config.legend_style
 
-    _defaults = {
-        "fit_cmap": _sub_menu.fit_cmap.value,
-        "contour_cmap": _sub_menu.contour_cmap.value,
-        "contour_colors": None,
-        "fit_colors": None,
-        "confidence_level": 0.68,
-        "equal_tailed": True,
-        "best_fit": "median",
-        "energy_unit": _sub_menu.ene_unit,
-        "flux_unit": _sub_menu.flux_unit,
-        "ene_min": _sub_menu.emin,
-        "ene_max": _sub_menu.emax,
-        "num_ene": _sub_menu.num_ene,
-        "use_components": False,
-        "components_to_use": [],
-        "sources_to_use": [],
-        "sum_sources": False,
-        "show_contours": True,
-        "plot_style_kwargs": _sub_menu.plot_style,
-        "contour_style_kwargs": _sub_menu.contour_style,
-        "show_legend": _sub_menu.show_legend,
-        "legend_kwargs": _sub_menu.legend_style,
-        "subplot": None,
-        "xscale": "log",
-        "yscale": "log",
-        "include_extended": False,
-    }
+    if isinstance(ene_min, u.Quantity) != isinstance(ene_max, u.Quantity):
+        raise TypeError(
+            "ene_min and ene_max must both be Quantities or both be numbers"
+        )
 
-    for key, value in kwargs.items():
-        if key in _defaults:
-            _defaults[key] = value
+    if isinstance(ene_max, u.Quantity):
+        energy_range = np.linspace(ene_min, ene_max, num_ene)
 
-    if isinstance(_defaults["ene_min"], u.Quantity):
-        if not isinstance(_defaults["ene_max"], u.Quantity):
-            log.error("both energy arguments must be Quantities")
-            raise RuntimeError()
-
-    if isinstance(_defaults["ene_max"], u.Quantity):
-        if not isinstance(_defaults["ene_min"], u.Quantity):
-            log.error("both energy arguments must be Quantities")
-            raise RuntimeError()
-
-    if isinstance(_defaults["ene_max"], u.Quantity):
-        energy_range = np.linspace(
-            _defaults["ene_min"], _defaults["ene_max"], _defaults["num_ene"]
-        )  # type: u.Quantity
-
-        # _defaults["energy_unit"] = energy_range.unit
-
-        if _defaults["xscale"] == "log":
+        if xscale == "log":
             energy_range = (
                 np.logspace(
                     np.log10(energy_range.min().value),
                     np.log10(energy_range.max().value),
-                    _defaults["num_ene"],
+                    num_ene,
                 )
                 * energy_range.unit
             )
 
-            energy_range = energy_range.to(
-                _defaults["energy_unit"], equivalencies=u.spectral()
-            )
+            energy_range = energy_range.to(energy_unit, equivalencies=u.spectral())
 
     else:
         energy_range = np.logspace(
-            np.log10(_defaults["ene_min"]),
-            np.log10(_defaults["ene_max"]),
-            _defaults["num_ene"],
-        ) * u.Unit(_defaults["energy_unit"])
+            np.log10(ene_min),
+            np.log10(ene_max),
+            num_ene,
+        ) * u.Unit(energy_unit)
 
         # scale the units to the defaults
 
-        _defaults["ene_min"] = _defaults["ene_min"] * u.Unit(_defaults["energy_unit"])
-        _defaults["ene_max"] = _defaults["ene_max"] * u.Unit(_defaults["energy_unit"])
+        ene_min = ene_min * u.Unit(energy_unit)
+        ene_max = ene_max * u.Unit(energy_unit)
 
     (
         mle_analyses,
@@ -156,67 +176,67 @@ def plot_spectra(*analysis_results, **kwargs) -> plt.Figure:
     ) = _setup_analysis_dictionaries(
         analysis_results,
         energy_range,
-        _defaults["energy_unit"],
-        _defaults["flux_unit"],
-        _defaults["use_components"],
-        _defaults["components_to_use"],
-        _defaults["confidence_level"],
-        _defaults["equal_tailed"],
+        energy_unit,
+        flux_unit,
+        use_components,
+        components_to_use,
+        confidence_level,
+        equal_tailed,
         differential=True,
-        sources_to_use=_defaults["sources_to_use"],
-        include_extended=_defaults["include_extended"],
+        sources_to_use=sources_to_use,
+        include_extended=include_extended,
     )
 
     # we are now ready to plot.
     # all calculations have been made.
 
+    use_average = best_fit == "average"
+
     # if we are not going to sum sources
 
-    if not _defaults["sum_sources"]:
-        if _defaults["fit_colors"] is None:
-            color_fit = cmap_intervals(num_sources_to_plot + 1, _defaults["fit_cmap"])
+    if not sum_sources:
+        if fit_colors is None:
+            color_fit = cmap_intervals(num_sources_to_plot + 1, fit_cmap)
 
         else:
             # duck typing
-            if isinstance(_defaults["fit_colors"], (str, str)):
-                color_fit = [_defaults["fit_colors"]] * num_sources_to_plot
+            if isinstance(fit_colors, str):
+                color_fit = [fit_colors] * num_sources_to_plot
 
-            elif isinstance(_defaults["fit_colors"], list):
-                assert len(_defaults["fit_colors"]) == num_sources_to_plot, (
+            elif isinstance(fit_colors, list):
+                assert len(fit_colors) == num_sources_to_plot, (
                     "list of colors (%d) must be the same length as sources ot plot "
-                    "(%s)" % (len(_defaults["fit_colors"]), num_sources_to_plot)
+                    "(%s)" % (len(fit_colors), num_sources_to_plot)
                 )
 
-                color_fit = _defaults["fit_colors"]
+                color_fit = fit_colors
 
             else:
                 raise ValueError(
                     "Can not setup color, wrong type:",
-                    type(_defaults["fit_colors"]),
+                    type(fit_colors),
                 )
 
-        if _defaults["contour_colors"] is None:
-            color_contour = cmap_intervals(
-                num_sources_to_plot + 1, _defaults["contour_cmap"]
-            )
+        if contour_colors is None:
+            color_contour = cmap_intervals(num_sources_to_plot + 1, contour_cmap)
 
         else:
             # duck typing
-            if isinstance(_defaults["contour_colors"], (str, str)):
-                color_contour = [_defaults["contour_colors"]] * num_sources_to_plot
+            if isinstance(contour_colors, str):
+                color_contour = [contour_colors] * num_sources_to_plot
 
-            elif isinstance(_defaults["contour_colors"], list):
-                assert len(_defaults["contour_colors"]) == num_sources_to_plot, (
+            elif isinstance(contour_colors, list):
+                assert len(contour_colors) == num_sources_to_plot, (
                     "list of colors (%d) must be the same length as sources ot plot "
-                    "(%s)" % (len(_defaults["contour_colors"]), num_sources_to_plot)
+                    "(%s)" % (len(contour_colors), num_sources_to_plot)
                 )
 
-                color_contour = _defaults["fit_colors"]
+                color_contour = fit_colors
 
             else:
                 raise ValueError(
                     "Can not setup contour color, wrong type:",
-                    type(_defaults["contour_colors"]),
+                    type(contour_colors),
                 )
 
         color_itr = 0
@@ -225,15 +245,15 @@ def plot_spectra(*analysis_results, **kwargs) -> plt.Figure:
 
         plotter = SpectralContourPlot(
             num_sources_to_plot,
-            xscale=_defaults["xscale"],
-            yscale=_defaults["yscale"],
-            show_legend=_defaults["show_legend"],
-            plot_kwargs=_defaults["plot_style_kwargs"],
-            contour_kwargs=_defaults["contour_style_kwargs"],
-            legend_kwargs=_defaults["legend_kwargs"],
-            emin=_defaults["ene_min"],
-            emax=_defaults["ene_max"],
-            subplot=_defaults["subplot"],
+            xscale=xscale,
+            yscale=yscale,
+            show_legend=show_legend,
+            plot_kwargs=plot_style_kwargs,
+            contour_kwargs=contour_style_kwargs,
+            legend_kwargs=legend_kwargs,
+            emin=ene_min,
+            emax=ene_max,
+            subplot=subplot,
         )
 
         for key in list(mle_analyses.keys()):
@@ -241,12 +261,12 @@ def plot_spectra(*analysis_results, **kwargs) -> plt.Figure:
 
             plot_total = False
 
-            if _defaults["use_components"]:
+            if use_components:
                 # if this source has no components or none that we wish to plot
                 # then we will plot the total spectrum after this
 
                 if (not list(mle_analyses[key]["components"].keys())) or (
-                    "total" in _defaults["components_to_use"]
+                    "total" in components_to_use
                 ):
                     plot_total = True
 
@@ -256,13 +276,13 @@ def plot_spectra(*analysis_results, **kwargs) -> plt.Figure:
 
                     # extract the information and plot it
 
-                    if _defaults["best_fit"] == "average":
+                    if use_average:
                         best_fit = mle_analyses[key]["components"][component].average
 
                     else:
                         best_fit = mle_analyses[key]["components"][component].median
 
-                    if _defaults["show_contours"]:
+                    if show_contours:
                         positive_error = mle_analyses[key]["components"][
                             component
                         ].upper_error
@@ -276,12 +296,12 @@ def plot_spectra(*analysis_results, **kwargs) -> plt.Figure:
 
                         negative_error[neg_mask] = min(best_fit) * 0.9
 
-                    label = "%s: %s" % (key, component)
+                    label = f"{key}: {component}"
 
                     # this is where we keep track of duplicates
 
                     if key in duplicate_keys:
-                        label = "%s: MLE" % label
+                        label = f"{label}: MLE"
 
                     if mle_analyses[key]["components"][component].is_dimensionless:
                         plotter.add_dimensionless_model(
@@ -314,13 +334,13 @@ def plot_spectra(*analysis_results, **kwargs) -> plt.Figure:
                 # it ends up that we need to plot the total spectrum
                 # which is just a repeat of the process
 
-                if _defaults["best_fit"] == "average":
+                if use_average:
                     best_fit = mle_analyses[key]["fitted point source"].average
 
                 else:
                     best_fit = mle_analyses[key]["fitted point source"].median
 
-                if _defaults["show_contours"]:
+                if show_contours:
                     positive_error = mle_analyses[key][
                         "fitted point source"
                     ].upper_error
@@ -338,10 +358,10 @@ def plot_spectra(*analysis_results, **kwargs) -> plt.Figure:
                     positive_error = None
                     negative_error = None
 
-                label = "%s" % key
+                label = f"{key}"
 
                 if key in duplicate_keys:
-                    label = "%s: MLE" % label
+                    label = f"{label}: MLE"
 
                 plotter.add_model(
                     energy_range=energy_range,
@@ -360,9 +380,9 @@ def plot_spectra(*analysis_results, **kwargs) -> plt.Figure:
         for key in list(bayesian_analyses.keys()):
             plot_total = False
 
-            if _defaults["use_components"]:
+            if use_components:
                 if (not list(bayesian_analyses[key]["components"].keys())) or (
-                    "total" in _defaults["components_to_use"]
+                    "total" in components_to_use
                 ):
                     plot_total = True
 
@@ -370,7 +390,7 @@ def plot_spectra(*analysis_results, **kwargs) -> plt.Figure:
                     positive_error = None
                     negative_error = None
 
-                    if _defaults["best_fit"] == "average":
+                    if use_average:
                         best_fit = bayesian_analyses[key]["components"][
                             component
                         ].average
@@ -380,7 +400,7 @@ def plot_spectra(*analysis_results, **kwargs) -> plt.Figure:
                             component
                         ].median
 
-                    if _defaults["show_contours"]:
+                    if show_contours:
                         positive_error = bayesian_analyses[key]["components"][
                             component
                         ].upper_error
@@ -388,10 +408,10 @@ def plot_spectra(*analysis_results, **kwargs) -> plt.Figure:
                             component
                         ].lower_error
 
-                    label = "%s: %s" % (key, component)
+                    label = f"{key}: {component}"
 
                     if key in duplicate_keys:
-                        label = "%s: Bayesian" % label
+                        label = f"{label}: Bayesian"
 
                     if bayesian_analyses[key]["components"][component].is_dimensionless:
                         plotter.add_dimensionless_model(
@@ -421,7 +441,7 @@ def plot_spectra(*analysis_results, **kwargs) -> plt.Figure:
                 plot_total = True
 
             if plot_total:
-                if _defaults["best_fit"] == "average":
+                if use_average:
                     best_fit = bayesian_analyses[key]["fitted point source"].average
 
                 else:
@@ -430,7 +450,7 @@ def plot_spectra(*analysis_results, **kwargs) -> plt.Figure:
                 positive_error = None
                 negative_error = None
 
-                if _defaults["show_contours"]:
+                if show_contours:
                     positive_error = bayesian_analyses[key][
                         "fitted point source"
                     ].upper_error
@@ -438,10 +458,10 @@ def plot_spectra(*analysis_results, **kwargs) -> plt.Figure:
                         "fitted point source"
                     ].lower_error
 
-                label = "%s" % key
+                label = f"{key}"
 
                 if key in duplicate_keys:
-                    label = "%s: Bayesian" % label
+                    label = f"{label}: Bayesian"
 
                 plotter.add_model(
                     energy_range=energy_range,
@@ -467,8 +487,8 @@ def plot_spectra(*analysis_results, **kwargs) -> plt.Figure:
             num_sources_to_plot,
         ) = _collect_sums_into_dictionaries(
             mle_analyses,
-            _defaults["use_components"],
-            _defaults["components_to_use"],
+            use_components,
+            components_to_use,
         )
 
         (
@@ -477,36 +497,36 @@ def plot_spectra(*analysis_results, **kwargs) -> plt.Figure:
             num_sources_to_plot_bayes,
         ) = _collect_sums_into_dictionaries(
             bayesian_analyses,
-            _defaults["use_components"],
-            _defaults["components_to_use"],
+            use_components,
+            components_to_use,
         )
 
         num_sources_to_plot += num_sources_to_plot_bayes
 
         plotter = SpectralContourPlot(
             num_sources_to_plot,
-            xscale=_defaults["xscale"],
-            yscale=_defaults["yscale"],
-            show_legend=_defaults["show_legend"],
-            plot_kwargs=_defaults["plot_style_kwargs"],
-            contour_kwargs=_defaults["contour_style_kwargs"],
-            legend_kwargs=_defaults["legend_kwargs"],
-            emin=_defaults["ene_min"],
-            emax=_defaults["ene_max"],
-            subplot=_defaults["subplot"],
+            xscale=xscale,
+            yscale=yscale,
+            show_legend=show_legend,
+            plot_kwargs=plot_style_kwargs,
+            contour_kwargs=contour_style_kwargs,
+            legend_kwargs=legend_kwargs,
+            emin=ene_min,
+            emax=ene_max,
+            subplot=subplot,
         )
 
-        color_fit = cmap_intervals(num_sources_to_plot, _defaults["fit_cmap"])
-        color_contour = cmap_intervals(num_sources_to_plot, _defaults["contour_cmap"])
+        color_fit = cmap_intervals(num_sources_to_plot, fit_cmap)
+        color_contour = cmap_intervals(num_sources_to_plot, contour_cmap)
         color_itr = 0
 
-        if _defaults["use_components"] and list(component_sum_dict_mle.keys()):
+        if use_components and list(component_sum_dict_mle.keys()):
             # we have components to plot
 
             for component, values in component_sum_dict_mle.items():
                 summed_analysis = sum(values)
 
-                if _defaults["best_fit"] == "average":
+                if use_average:
                     best_fit = summed_analysis.average
 
                 else:
@@ -515,7 +535,7 @@ def plot_spectra(*analysis_results, **kwargs) -> plt.Figure:
                 positive_error = None
                 negative_error = None
 
-                if _defaults["show_contours"]:
+                if show_contours:
                     positive_error = summed_analysis.upper_error
 
                     negative_error = summed_analysis.lower_error
@@ -526,9 +546,7 @@ def plot_spectra(*analysis_results, **kwargs) -> plt.Figure:
 
                     negative_error[neg_mask] = min(best_fit) * 0.9
 
-                if np.any(
-                    [c.is_dimensionless for c in component_sum_dict_mle[component]]
-                ):
+                if np.any([c.is_dimensionless for c in values]):
                     plotter.add_dimensionless_model(
                         energy_range=energy_range,
                         best_fit=best_fit,
@@ -536,7 +554,7 @@ def plot_spectra(*analysis_results, **kwargs) -> plt.Figure:
                         upper_error=positive_error,
                         lower_error=negative_error,
                         contour_color=color_contour[color_itr],
-                        label="%s: MLE" % component,
+                        label=f"{component}: MLE",
                     )
 
                 else:
@@ -547,7 +565,7 @@ def plot_spectra(*analysis_results, **kwargs) -> plt.Figure:
                         upper_error=positive_error,
                         lower_error=negative_error,
                         contour_color=color_contour[color_itr],
-                        label="%s: MLE" % component,
+                        label=f"{component}: MLE",
                     )
 
                 color_itr += 1
@@ -558,7 +576,7 @@ def plot_spectra(*analysis_results, **kwargs) -> plt.Figure:
 
             summed_analysis = sum(total_analysis_mle)
 
-            if _defaults["best_fit"] == "average":
+            if use_average:
                 best_fit = summed_analysis.average
 
             else:
@@ -567,7 +585,7 @@ def plot_spectra(*analysis_results, **kwargs) -> plt.Figure:
             positive_error = None
             negative_error = None
 
-            if _defaults["show_contours"]:
+            if show_contours:
                 positive_error = best_fit + summed_analysis.upper_error
 
                 negative_error = best_fit - summed_analysis.lower_error
@@ -590,13 +608,13 @@ def plot_spectra(*analysis_results, **kwargs) -> plt.Figure:
 
             color_itr += 1
 
-        if _defaults["use_components"] and list(component_sum_dict_bayes.keys()):
+        if use_components and list(component_sum_dict_bayes.keys()):
             # we have components to plot
 
             for component, values in component_sum_dict_bayes.items():
                 summed_analysis = sum(values)
 
-                if _defaults["best_fit"] == "average":
+                if use_average:
                     best_fit = summed_analysis.average
 
                 else:
@@ -605,14 +623,12 @@ def plot_spectra(*analysis_results, **kwargs) -> plt.Figure:
                 positive_error = None
                 negative_error = None
 
-                if _defaults["show_contours"]:
+                if show_contours:
                     positive_error = summed_analysis.upper_error
 
                     negative_error = summed_analysis.lower_error
 
-                if np.any(
-                    [c.is_dimensionless for c in component_sum_dict_bayes[component]]
-                ):
+                if np.any([c.is_dimensionless for c in values]):
                     plotter.add_dimensionless_model(
                         energy_range=energy_range,
                         best_fit=best_fit,
@@ -620,7 +636,7 @@ def plot_spectra(*analysis_results, **kwargs) -> plt.Figure:
                         upper_error=positive_error,
                         lower_error=negative_error,
                         contour_color=color_contour[color_itr],
-                        label="%s: Bayesian" % component,
+                        label=f"{component}: Bayesian",
                     )
 
                 else:
@@ -631,7 +647,7 @@ def plot_spectra(*analysis_results, **kwargs) -> plt.Figure:
                         upper_error=positive_error,
                         lower_error=negative_error,
                         contour_color=color_contour[color_itr],
-                        label="%s: Bayesian" % component,
+                        label=f"{component}: Bayesian",
                     )
 
                 color_itr += 1
@@ -642,7 +658,7 @@ def plot_spectra(*analysis_results, **kwargs) -> plt.Figure:
 
             summed_analysis = sum(total_analysis_bayes)
 
-            if _defaults["best_fit"] == "average":
+            if use_average:
                 best_fit = summed_analysis.average
 
             else:
@@ -651,7 +667,7 @@ def plot_spectra(*analysis_results, **kwargs) -> plt.Figure:
             positive_error = None
             negative_error = None
 
-            if _defaults["show_contours"]:
+            if show_contours:
                 positive_error = summed_analysis.upper_error
 
                 negative_error = summed_analysis.lower_error
@@ -668,7 +684,7 @@ def plot_spectra(*analysis_results, **kwargs) -> plt.Figure:
 
         color_itr += 1
 
-    return plotter.finalize(_defaults)
+    return plotter.finalize(energy_unit)
 
 
 class SpectralContourPlot:
@@ -814,10 +830,10 @@ class SpectralContourPlot:
                 label,
             )
 
-    def finalize(self, _defaults):
+    def finalize(self, energy_unit):
         """
         Finalize the plot by setting scales, legends, and limits.
-        :param _defaults: dictionary of default values
+        :param energy_unit: spectral unit for the x-axis
         :return: matplotlib figure
         """
         self._ax.set_xscale(self._xscale)
@@ -834,13 +850,13 @@ class SpectralContourPlot:
             if self._show_legend:
                 self._ax_right.legend(**self._legend_kwargs)
 
-        log.debug(f"converting {self._emin.unit} to {_defaults['energy_unit']}")
+        log.debug("converting %s to %s", self._emin.unit, energy_unit)
 
         try:
             self._ax.set_xlim(
                 [
-                    self._emin.to(_defaults["energy_unit"], equivalencies=u.spectral()),
-                    self._emax.to(_defaults["energy_unit"], equivalencies=u.spectral()),
+                    self._emin.to(energy_unit, equivalencies=u.spectral()),
+                    self._emax.to(energy_unit, equivalencies=u.spectral()),
                 ]
             )
 
