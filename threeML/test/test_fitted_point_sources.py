@@ -5,6 +5,7 @@ import astropy.units as u
 import matplotlib.pyplot as plt
 import numpy as np
 import pytest
+from matplotlib.colors import to_rgba
 from astromodels import (
     Blackbody,
     Constant,
@@ -221,6 +222,27 @@ def test_fitted_point_source_plotting(analysis_to_test):
                     _ = plot_spectra(x, flux_unit=bad_flux_units[0])
 
             plt.close("all")
+
+
+def test_plot_spectra_uses_contour_color_list(fitted_jl_bn090217206_nai):
+    jl, _, _ = fitted_jl_bn090217206_nai
+    fig = plot_spectra(
+        jl.results,
+        num_ene=5,
+        fit_colors=["red"],
+        contour_colors=["blue"],
+        show_contours=True,
+        plot_style_kwargs={},
+        contour_style_kwargs={},
+    )
+    try:
+        ax = fig.axes[0]
+        assert ax.lines[0].get_color() == "red"
+        np.testing.assert_allclose(
+            ax.collections[0].get_facecolor()[0], to_rgba("blue")
+        )
+    finally:
+        plt.close(fig)
 
 
 def test_fitted_point_source_flux_calculations(analysis_to_test):

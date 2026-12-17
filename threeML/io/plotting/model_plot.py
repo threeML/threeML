@@ -205,7 +205,7 @@ def plot_spectra(
 
             elif isinstance(fit_colors, list):
                 assert len(fit_colors) == num_sources_to_plot, (
-                    "list of colors (%d) must be the same length as sources ot plot "
+                    "list of colors (%d) must be the same length as sources to plot "
                     "(%s)" % (len(fit_colors), num_sources_to_plot)
                 )
 
@@ -227,11 +227,11 @@ def plot_spectra(
 
             elif isinstance(contour_colors, list):
                 assert len(contour_colors) == num_sources_to_plot, (
-                    "list of colors (%d) must be the same length as sources ot plot "
+                    "list of colors (%d) must be the same length as sources to plot "
                     "(%s)" % (len(contour_colors), num_sources_to_plot)
                 )
 
-                color_contour = fit_colors
+                color_contour = contour_colors
 
             else:
                 raise ValueError(
