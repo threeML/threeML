@@ -942,8 +942,8 @@ class TransientLATDataBuilder(object):
             asw = "y"
         else:  # pragma: no cover
             asw = input(
-                "Do you really want to delete all downloaded files and GtBurst interval "
-                "directories? [y/n]: "
+                "Do you really want to delete all downloaded files and GtBurst interval"
+                " directories? [y/n]: "
             )
 
         if asw.lower() == "y":
