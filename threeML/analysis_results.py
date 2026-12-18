@@ -1097,12 +1097,14 @@ class BayesianResults(_AnalysisResults):
             )
             new_samples[:, : samples.shape[1]] = samples
             for c, (k, v) in enumerate(inferred_parameters.items()):
-                assert v.shape == samples.shape[0], (
+                v = np.atleast_1d(v)
+                assert v.shape[0] == samples.shape[0], (
                     f"{k} samples have shape {v.shape} but need to "
                     f"have {samples.shape[0]}"
                 )
                 new_samples[:, samples.shape[1] + c] = v
                 labels.append(k)
+            samples = new_samples
 
         # default arguments
         default_args = {
