@@ -306,7 +306,7 @@ class InstrumentResponse(object):
 
         cmap = copy.deepcopy(colormaps[threeML_config.plugins.ogip.response_cmap.value])
 
-        cmap.set_under(threeML_config.plugins.ogip.response_zero_color)
+        cmap.with_extremes(under=threeML_config.plugins.ogip.response_zero_color)
 
         mappable = ax.pcolormesh(
             self._monte_carlo_energies[idx_mc:],
