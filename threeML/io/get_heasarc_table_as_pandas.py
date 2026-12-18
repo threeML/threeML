@@ -7,6 +7,7 @@ from urllib3.util import Retry
 import warnings
 from builtins import map
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import astropy.io.votable as votable
 import astropy.time as astro_time
@@ -59,7 +60,10 @@ def get_heasarc_table_as_pandas(heasarc_table_name, update=False, cache_time_day
 
     file_name_sanatized = sanitize_filename(file_name, abspath=True)
 
-    if not file_existing_and_readable(cache_file_sanatized):
+    if not (
+        file_existing_and_readable(cache_file_sanatized)
+        and file_existing_and_readable(file_name_sanatized)
+    ):
         log.info(
             "The cache for %s does not yet exist. We will try to build it\n"
             % heasarc_table_name
@@ -108,68 +112,48 @@ def get_heasarc_table_as_pandas(heasarc_table_name, update=False, cache_time_day
             % heasarc_table_name
         )
 
-        try:
-            log.debug(
-                f"Trying to urlretrieve {heasarc_url} and safe it to "
-                f"{file_name_sanatized}"
-            )
-            with requests.Session() as session:
-                retries = Retry(total=3, backoff_factor=0.1)
-                session.mount("https://", HTTPAdapter(max_retries=retries))
-                session.mount("http://", HTTPAdapter(max_retries=retries))
+        # Stage each file on the same filesystem, then publish the complete files
+        # so other processes never read a partial download or cache timestamp.
+        with TemporaryDirectory(dir=cache_directory) as staging:
+            table_file = Path(staging) / file_name.name
+            metadata_file = Path(staging) / cache_file.name
+            try:
+                with requests.Session() as session:
+                    retries = Retry(total=3, backoff_factor=0.1)
+                    session.mount("https://", HTTPAdapter(max_retries=retries))
+                    session.mount("http://", HTTPAdapter(max_retries=retries))
 
-                with session.get(heasarc_url, stream=True, timeout=30) as response:
-                    response.raise_for_status()
+                    with session.get(heasarc_url, stream=True, timeout=30) as response:
+                        response.raise_for_status()
 
-                    with file_name_sanatized.open("wb") as f:
-                        for chunk in response.iter_content(chunk_size=8 * 1024):
-                            if chunk:
-                                f.write(chunk)
+                        with table_file.open("wb") as f:
+                            for chunk in response.iter_content(chunk_size=8 * 1024):
+                                if chunk:
+                                    f.write(chunk)
 
-        except requests.exceptions.RequestException:
-            log.warning(
-                "The cache is outdated but the internet cannot be reached. "
-                "Please check your connection"
-            )
-        else:
-            # Make sure the lines are interpreted as Unicode (otherwise some characters
-            # will fail)
-            with file_name_sanatized.open() as table_file:
-                # might have to add this in for back compt J MICHAEL
-
-                # new_lines = [x. for x in table_file.readlines()]
-
-                new_lines = table_file.readlines()
-
-            # now write the decoded lines back to the file
-            with open(file_name_sanatized, "w+") as table_file:
-                table_file.write("".join(new_lines))
-
-            #        save the time that we go this table
-
-            with open(cache_file_sanatized, "w") as cache:
-                yaml_dict = {}
-
-                current_time = astro_time.Time(
-                    datetime.datetime.now(datetime.timezone.utc), scale="utc"
+            except requests.exceptions.RequestException:
+                log.warning(
+                    "The cache is outdated but the internet cannot be reached. "
+                    "Please check your connection"
                 )
+            else:
+                timestamp = datetime.datetime.now(datetime.timezone.utc)
+                metadata = {
+                    "last save": timestamp.strftime("%Y-%m-%d-%H-%M-%S"),
+                    "cache time": 86400.0 * cache_time_days,
+                }
+                with metadata_file.open("w") as cache:
+                    yaml.safe_dump(metadata, stream=cache)
 
-                yaml_dict["last save"] = current_time.datetime.strftime(
-                    "%Y-%m-%d-%H-%M-%S"
-                )
-
-                seconds_in_day = 86400.0
-
-                yaml_dict["cache time"] = seconds_in_day * cache_time_days
-
-                yaml.dump(yaml_dict, stream=cache, default_flow_style=False)
+                table_file.replace(file_name_sanatized)
+                metadata_file.replace(cache_file_sanatized)
 
     # use astropy routines to read the votable
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        assert file_existing_and_readable(
-            file_name_sanatized
-        ), f"{file_name_sanatized} does not exists. Likely the download failed"
+        assert file_existing_and_readable(file_name_sanatized), (
+            f"{file_name_sanatized} does not exists. Likely the download failed"
+        )
         vo_table = votable.parse(file_name_sanatized)
 
     table = vo_table.get_first_table().to_table(use_names_over_ids=True)

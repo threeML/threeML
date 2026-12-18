@@ -1,4 +1,7 @@
+from contextlib import nullcontext
+
 import pytest
+import requests
 
 from threeML.catalogs.FermiGBM import FermiGBMBurstCatalog
 from threeML.catalogs.FermiLAT import (
@@ -9,6 +12,7 @@ from threeML.catalogs.FermiLAT import (
 )
 from threeML.catalogs.FermiLLE import FermiLLEBurstCatalog
 from threeML.catalogs.Swift import SwiftGRBCatalog
+from threeML.io.get_heasarc_table_as_pandas import get_heasarc_table_as_pandas
 from threeML.io.network import internet_connection_is_active
 from astropy.table import Table
 from astropy.coordinates.name_resolve import NameResolveError
@@ -20,6 +24,33 @@ skip_if_internet_is_not_available = pytest.mark.skipif(
 skip_if_fermipy_is_not_installed = pytest.mark.skipif(
     not have_fermipy, reason="No fermipy installed"
 )
+
+
+def test_heasarc_cache_keeps_table_after_interrupted_download(tmp_path, monkeypatch):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
+    cache = tmp_path / ".threeML" / ".cache"
+    cache.mkdir(parents=True)
+    table_path = cache / "test_votable.xml"
+    Table({"name": ["source"], "flux": [42]}).write(table_path, format="votable")
+    original_table = table_path.read_bytes()
+
+    def interrupted_content(chunk_size):
+        yield b"incomplete table"
+        raise requests.exceptions.ChunkedEncodingError
+
+    def get(*args, **kwargs):
+        response = requests.Response()
+        response.status_code = 200
+        response.iter_content = interrupted_content
+        return nullcontext(response)
+
+    monkeypatch.setattr(requests.Session, "get", get)
+    result = get_heasarc_table_as_pandas("test", update=True)
+
+    assert result.loc["source", "flux"] == 42
+    assert table_path.read_bytes() == original_table
+    assert list(cache.iterdir()) == [table_path]
 
 
 # @pytest.mark.xfail
