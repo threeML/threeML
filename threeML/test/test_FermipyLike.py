@@ -1,19 +1,12 @@
-import logging
-
 import numpy as np
 import pytest
-from pathlib import Path
-import shutil
 
 from threeML import is_plugin_available
 from threeML.catalogs.FermiLAT import FermiLATSourceCatalog, FermiPySourceCatalog
 from threeML.classicMLE.joint_likelihood import JointLikelihood
 from threeML.data_list import DataList
 from threeML.io.network import internet_connection_is_active
-from threeML.utils.data_download.Fermi_LAT.download_LAT_data import download_LAT_data
 from astropy.coordinates.name_resolve import NameResolveError
-
-log = logging.getLogger(__name__)
 
 skip_if_internet_is_not_available = pytest.mark.skipif(
     not internet_connection_is_active(), reason="No active internet connection"
@@ -26,7 +19,7 @@ skip_if_fermipy_is_not_available = pytest.mark.skipif(
 
 @skip_if_internet_is_not_available
 @skip_if_fermipy_is_not_available
-def test_FermipyLike_fromVO(tmp_path):
+def test_FermipyLike_fromVO(lat_cat_config):
     from threeML.plugins.FermipyLike import FermipyLike
 
     # Crab coordinates
@@ -71,32 +64,9 @@ def test_FermipyLike_fromVO(tmp_path):
 
     assert len(model.free_parameters) == 3
 
-    # Download data from Jan 01 2010 to Jan 2 2010
-
-    tstart = "2010-01-01 00:00:00"
-    tstop = "2010-01-08 00:00:00"
-
-    # Note that this will understand if you already download these files, and will
-    # not do it twice unless you change your selection or the outdir
-
-    try:
-        evfile, scfile = download_LAT_data(
-            ra,
-            dec,
-            20.0,
-            tstart,
-            tstop,
-            time_type="Gregorian",
-            destination_directory=tmp_path / "Crab_data",
-        )
-
-    except RuntimeError:
-        log.warning("Problems with LAT data download, will not proceed with tests.")
-
-        return
-
     # Configuration for Fermipy
 
+    evfile, scfile, _, _ = lat_cat_config
     config = FermipyLike.get_basic_config(evfile=evfile, scfile=scfile, ra=ra, dec=dec)
 
     # Let's create an instance of the plugin
@@ -128,14 +98,10 @@ def test_FermipyLike_fromVO(tmp_path):
     # make sure galactic diffuse fit worked
     assert np.isclose(model.LAT_galdiff_Prefactor.value, 1.0, rtol=0.2, atol=0.2)
 
-    fermipy_output_directory = Path(config["fileio"]["outdir"])
-    if fermipy_output_directory.exists():
-        shutil.rmtree(fermipy_output_directory)
-
 
 @skip_if_internet_is_not_available
 @skip_if_fermipy_is_not_available
-def test_FermipyLike_fromDisk(tmp_path):
+def test_FermipyLike_fromDisk(lat_cat_config):
     from threeML.plugins.FermipyLike import FermipyLike
 
     # Crab coordinates
@@ -185,32 +151,9 @@ def test_FermipyLike_fromDisk(tmp_path):
 
     assert len(model.free_parameters) == 3
 
-    # Download data from Jan 01 2010 to Jan 2 2010
-
-    tstart = "2010-01-01 00:00:00"
-    tstop = "2010-01-08 00:00:00"
-
-    # Note that this will understand if you already download these files, and will
-    # not do it twice unless you change your selection or the outdir
-
-    try:
-        evfile, scfile = download_LAT_data(
-            ra,
-            dec,
-            20.0,
-            tstart,
-            tstop,
-            time_type="Gregorian",
-            destination_directory=tmp_path / "Crab_data",
-        )
-
-    except RuntimeError:
-        log.warning("Problems with LAT data download, will not proceed with tests.")
-
-        return
-
     # Configuration for Fermipy
 
+    evfile, scfile, _, _ = lat_cat_config
     config = FermipyLike.get_basic_config(evfile=evfile, scfile=scfile, ra=ra, dec=dec)
 
     # Let's create an instance of the plugin
@@ -242,6 +185,3 @@ def test_FermipyLike_fromDisk(tmp_path):
 
     # make sure galactic diffuse fit worked
     assert np.isclose(model.LAT_galdiff_Prefactor.value, 1.0, rtol=0.2, atol=0.2)
-    fermipy_output_directory = Path(config["fileio"]["outdir"])
-    if fermipy_output_directory.exists():
-        shutil.rmtree(fermipy_output_directory)

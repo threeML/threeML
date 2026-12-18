@@ -1,3 +1,6 @@
+import json
+import os
+from contextlib import nullcontext
 from pathlib import Path
 
 import numba as nb
@@ -30,6 +33,7 @@ from threeML.utils.photometry import (
 from threeML.utils.data_download.Fermi_LAT.download_LAT_data import download_LAT_data
 
 np.random.seed(12345)
+
 
 @pytest.fixture
 def ipcluster_profile(tmp_path, monkeypatch):
@@ -520,24 +524,51 @@ def event_observation_split():
     yield obs
 
 
-@pytest.fixture(scope="session")
-def lat_cat_config(tmp_path_factory):
+@pytest.fixture
+def fermi_workdir(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("FERMIPY_WORKDIR", str(tmp_path))
+    if "PFILES" in os.environ:
+        # Keep the system parameter-file search path, but use local copies.
+        system_pfiles = os.environ["PFILES"].rsplit(";", 1)[-1]
+        pfiles = tmp_path / "pfiles"
+        pfiles.mkdir()
+        monkeypatch.setenv("PFILES", f"{pfiles};{system_pfiles}")
+    return tmp_path
+
+
+@pytest.fixture
+def lat_cat_config(tmp_path_factory, request, fermi_workdir):
     ra = 83.6367
     dec = 22.0149
-    tstart = "2010-01-01 00:00:00"
-    tstop = "2010-01-08 00:00:00"
+    run_directory = tmp_path_factory.getbasetemp()
+    worker = hasattr(request.config, "workerinput")
+    if worker:
+        from filelock import FileLock
 
-    # Note that this will understand if you already download these files, and will
-    # not do it twice unless you change your selection or the outdir
-    tmp_path_lat = tmp_path_factory.mktemp("Crab_data")
-    evfile, scfile = download_LAT_data(
-        ra,
-        dec,
-        20.0,
-        tstart,
-        tstop,
-        time_type="Gregorian",
-        destination_directory=tmp_path_lat,
-    )
+        # xdist gives every worker its own basetemp under the same run directory.
+        run_directory = run_directory.parent
+        lock = FileLock(str(run_directory / "crab-data.lock"))
+    else:
+        lock = nullcontext()
 
+    manifest = run_directory / "crab-data.json"
+    with lock:
+        if manifest.is_file():
+            evfile, scfile = map(Path, json.loads(manifest.read_text(encoding="utf-8")))
+        else:
+            evfile, scfile = download_LAT_data(
+                ra,
+                dec,
+                20.0,
+                "2010-01-01 00:00:00",
+                "2010-01-08 00:00:00",
+                time_type="Gregorian",
+                destination_directory=run_directory / "crab-data",
+            )
+            staged_manifest = manifest.with_suffix(".tmp")
+            staged_manifest.write_text(
+                json.dumps([str(evfile), str(scfile)]), encoding="utf-8"
+            )
+            staged_manifest.replace(manifest)
     return evfile, scfile, ra, dec

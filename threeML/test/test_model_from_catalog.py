@@ -4,7 +4,6 @@ import warnings
 import copy
 
 import astropy.units as u
-import matplotlib.pyplot as plt
 import numpy as np
 import pytest
 import yaml
@@ -16,7 +15,6 @@ from threeML import (
     FermiPySourceCatalog,
     is_plugin_available,
 )
-from threeML.utils.data_download.Fermi_LAT.download_LAT_data import download_LAT_data
 from threeML.catalogs.catalog_utils import _sanitize_fgl_name
 
 from threeML.io.network import internet_connection_is_active
@@ -52,12 +50,12 @@ def do_the_test(cat_name, tmp_path):
     from fermipy.gtanalysis import GTAnalysis
 
     gta = GTAnalysis(
-        tmp_path / f"2config_Crab_{cat_name}.yaml", logging={"verbosity": 3}
+        str(tmp_path / f"2config_Crab_{cat_name}.yaml"), logging={"verbosity": 3}
     )
     gta.setup()
     gta.write_roi(str(tmp_path / f"roi_{cat_name}"))
 
-    gta = GTAnalysis.create(tmp_path / f"roi_{cat_name}.npy")
+    gta = GTAnalysis.create(str(tmp_path / f"roi_{cat_name}.npy"))
 
     lat_catalog = FermiPySourceCatalog(tmp_path / f"roi_{cat_name}.fits")
     try:
@@ -127,7 +125,6 @@ def do_the_test(cat_name, tmp_path):
         fa_cat = model_cat[astro_name].spectrum.main.shape(en)
 
         if cat_name == "4FGL-DR4":
-
             if astro_name in model_vo.sources:
                 fa_vo = model_vo[astro_name](en).to(u.cm**-2 / u.s / u.MeV)
             else:
@@ -136,7 +133,6 @@ def do_the_test(cat_name, tmp_path):
             assert np.allclose(f_fermipy, fa_vo)
 
             if name == "4FGL J0534.5+2201s":
-
                 assert np.isclose(
                     model_vo[astro_name](
                         model_vo[astro_name]["spectrum.main.Log_parabola"].piv.value

@@ -35,14 +35,14 @@ skip_if_LAT_is_not_available = pytest.mark.skipif(
 
 @skip_if_internet_is_not_available
 @skip_if_LAT_is_not_available
-def test_download_LAT_data(tmp_path):
+def test_download_LAT_data(fermi_workdir):
     # Crab
     ra = 83.6331
     dec = 22.0199
     tstart = "2010-01-01 00:00:00"
     tstop = "2010-01-02 00:00:00"
 
-    temp_dir = tmp_path / "_download_temp"
+    temp_dir = fermi_workdir / "_download_temp"
     resp = requests.get(threeML_config.LAT.query_form)
     if "<title>FSSC LAT Data Server Maintenance page</title>" in resp.text:
         pytest.xfail()

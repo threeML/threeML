@@ -21,7 +21,7 @@ skip_if_internet_is_not_available = pytest.mark.skipif(
 
 
 @skip_if_internet_is_not_available
-def test_make_LAT_dataset(tmp_path):
+def test_make_LAT_dataset(fermi_workdir):
 
     _ = pytest.importorskip("GtApp")
     _ = pytest.importorskip("GtBurst")
@@ -32,7 +32,7 @@ def test_make_LAT_dataset(tmp_path):
     zmax = 110.0
     thetamax = 180.0
     irf = "p8_transient020e"
-    datarepository = tmp_path / "FermiData"
+    datarepository = fermi_workdir / "FermiData"
 
     myLATdataset = LAT_dataset()
 
@@ -64,7 +64,7 @@ def test_make_LAT_dataset(tmp_path):
     )
     analysis_builder.display()
 
-    analysis_builder.run(include_previous_intervals=True)
+    analysis_builder.run()
 
     LAT_Like_plugins = analysis_builder.to_LATLike()
 

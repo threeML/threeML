@@ -316,13 +316,6 @@ def download_LAT_data(
             prev_downloaded_ft2,
         )
 
-    # POST encoding
-
-    temporaryFileName = Path.cwd() / "__temp_query_result.html"
-    # Remove temp file if present
-    if temporaryFileName.exists():
-        temporaryFileName.unlink()
-
     try:
         with requests.Session() as session:
             retries = Retry(total=3, backoff_factor=0.1)
@@ -332,14 +325,9 @@ def download_LAT_data(
             response = session.post(url, data=query_parameters, timeout=10)
             response.raise_for_status()
 
-            # Save response to temp file (if you still want file behavior)
-            with open(temporaryFileName, "w", encoding="utf-8") as f:
-                f.write(response.text)
-
             html = response.text.strip()
 
     except requests.exceptions.Timeout:
-
         log.error(
             "Time out when connecting to the server. Check your internet connection, "
             f"or that the form at {url} is accessible, then retry"
@@ -354,10 +342,6 @@ def download_LAT_data(
         )
         raise RuntimeError()
 
-    finally:
-        # Clean up temp file if it was created
-        if temporaryFileName.exists():
-            temporaryFileName.unlink()
     # Extract data from the response
 
     parser = DivParser("sec-wrapper")
