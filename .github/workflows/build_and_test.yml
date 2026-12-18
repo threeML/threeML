@@ -70,7 +70,7 @@ jobs:
                     pip install --upgrade --pre --no-deps astromodels
                   fi
                   
-                  pip install --upgrade flake8 coverage pytest-cov 
+                  pip install --upgrade flake8 coverage pytest-cov pytest-xdist filelock
                   pip install ultranest autoemcee zeus-mcmc
 
                   pip install -e .
@@ -83,7 +83,7 @@ jobs:
 
             - name: Test pip on ${{ matrix.python-version }}
               run: |
-                  python -m pytest -vv --cov=threeML --cov-report=xml
+                  python -m pytest -vv --cov=threeML --cov-report=xml -ra -n auto --dist worksteal
               env:
                   PYTEST_ADDOPTS: "--color=yes"
                   OMP_NUM_THREADS: 1
@@ -123,7 +123,7 @@ jobs:
 
                   # install astromodels dev directly without cloning
                   pip install git+https://github.com/threeML/astromodels.git@dev
-                  pip install --upgrade flake8 coverage pytest-cov 
+                  pip install --upgrade flake8 coverage pytest-cov pytest-xdist filelock
 
                   pip install -e .
             - name: Lint with flake8
@@ -133,7 +133,7 @@ jobs:
 
             - name: Test pip on ${{ matrix.python-version }}
               run: |
-                  python -m pytest -vv --cov=threeML --cov-report=xml
+                  python -m pytest -vv --cov=threeML --cov-report=xml -ra -n auto --dist worksteal
               env:
                   PYTEST_ADDOPTS: "--color=yes"
                   OMP_NUM_THREADS: 1
@@ -217,7 +217,7 @@ jobs:
             - name: test it
               shell: bash -l {0}
               run: |
-                  python -m pytest -vv --cov=threeML --cov-report=xml
+                  python -m pytest -vv --cov=threeML --cov-report=xml -ra -n auto --dist worksteal
               env:
                   PYTEST_ADDOPTS: "--color=yes"
                   OMP_NUM_THREADS: 1

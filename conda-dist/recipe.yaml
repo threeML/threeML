@@ -62,10 +62,12 @@ tests:
       pip_check: true
 
   - script:
-      - pytest -vv --pyargs threeML
+      - pytest -vv --pyargs threeML -n auto --dist worksteal
     requirements:
       run:
         - pytest
+        - pytest-xdist
+        - filelock
         - zeus-mcmc
         - dynesty
         - nautilus-sampler
