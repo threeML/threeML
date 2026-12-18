@@ -215,7 +215,7 @@ _ = jl.get_contours(spectral_model.K_3,.1,.3,25,
 ```
 
 ```python
-fig = plot_spectra(jl.results,show_legend=False, emin=.01*u.keV);
+fig = plot_spectra(jl.results, show_legend=False, ene_min=0.01, energy_unit="keV");
 ```
 
 ### Fit with astromodels PhAbs
@@ -242,7 +242,7 @@ fig = display_spectrum_model_counts(jl_native,min_rate=[.5,.1]);
 ```
 
 ```python
-fig = plot_spectra(jl.results,jl_native.results,show_legend=False, emin=.01*u.keV);
+fig = plot_spectra(jl.results, jl_native.results, show_legend=False, ene_min=0.01, energy_unit="keV");
 ```
 
 Both approaches give the same answer as they should. 

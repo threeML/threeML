@@ -261,6 +261,7 @@ class FittedPointSourceSpectralHandler(GenericFittedSourceHandler):
         """A 3ML fitted point source spectral handler that can be used to extract the
         flux and errors from a 3ML analysis result. This class can handle both
         differential and integral fluxes, as well as composite models.
+        Differential spectral models must evaluate pointwise on an energy array.
 
         :param analysis_result: a 3ML analysis result object
         :param source: the name of the source to extract the flux from
@@ -379,6 +380,7 @@ class FittedPointSourceSpectralHandler(GenericFittedSourceHandler):
                 confidence_level,
                 equal_tailed,
                 energy_range,
+                _batch_grid=True,
             )
 
         else:
@@ -444,7 +446,7 @@ class FittedPointSourceSpectralHandler(GenericFittedSourceHandler):
         """
 
         # TODO: need to check if there are free parameters in every component of the
-        # composite model. If not the _build_propagated_function will not work.
+        # composite model. If not, collecting propagation arguments will fail.
         # will need to evaluate them togheter with a different component
 
         function_dict = {}

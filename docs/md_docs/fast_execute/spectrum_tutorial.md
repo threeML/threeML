@@ -244,9 +244,37 @@ jl = JointLikelihood(model,DataList(spectrum_generator))
 result = jl.fit()
 ```
 
+### Plotting the fitted counts
+
+Pass the fitted analysis to `display_spectrum_model_counts()` to compare the
+observed counts with the model folded through the instrument response. By
+default it plots all supported datasets in the analysis. Use `data` to select
+one dataset by name or a sequence of names. The simulated dataset above is
+named `"fake"`.
+
 ```python
-count_fig1 = spectrum_generator.display_model(min_rate=10)
+count_fig1 = display_spectrum_model_counts(
+    jl,
+    data="fake",
+    figsize=(8, 5),
+    show_residuals=True,
+    dataset_kwargs={"fake": {"min_rate": 10, "model_label": "Blackbody"}},
+)
 ```
+
+`dataset_kwargs` maps names in `jl.data_list` to options for each plugin's
+`display_model()` method. Here `min_rate` controls the rebinning for the plot
+without changing the fit. Datasets without an entry use the shared options and
+defaults. For example, a top-level `min_rate=10` applies to every dataset,
+whereas a dataset's own `min_rate` takes precedence for that dataset. A
+per-dataset style dictionary such as `model_kwargs` replaces the shared style
+dictionary for that dataset.
+
+Keep figure and shared plot controls such as `figsize`, `show_legend`, and
+`show_residuals` at the top level. The function returns a Matplotlib `Figure`,
+or a list of figures if `data_per_plot` splits the selected datasets.
+
+For comparison, `plot_spectra()` shows the fitted spectrum in model space.
 
 ```python
 _ = plot_spectra(jl.results, flux_unit='erg/(cm2 s keV)')

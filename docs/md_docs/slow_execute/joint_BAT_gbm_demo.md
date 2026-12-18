@@ -120,17 +120,27 @@ jl_no_eac = JointLikelihood(model_no_eac, data_list)
 jl_no_eac.fit();
 ```
 
-The fit has resulted in a very typical Band function fit. Let's look in count space at how good of a fit we have obtained.
-
+The fit has resulted in a typical Band function. To compare it with the
+observations in count space, use `dataset_kwargs` to set the plot rebinning and
+data color for each detector. The keys are the plugin names in `data_list`, so
+each detector keeps its settings even if you reorder the datasets or select a
+subset with `data`.
 
 ```python
 threeML_config.plugins.ogip.fit_plot.model_cmap = "Set1"
 threeML_config.plugins.ogip.fit_plot.n_colors = 3
+
+detector_plot_options = {
+    "BAT": {"min_rate": 0.01, "data_color": "grey"},
+    "n6": {"min_rate": 10.0, "data_color": "k"},
+    "b0": {"min_rate": 10.0, "data_color": "k"},
+}
+
 display_spectrum_model_counts(
-    jl_no_eac, 
-    min_rate=[0.01, 10.0, 10.0], data_colors=["grey", "k", "k"], 
+    jl_no_eac,
+    dataset_kwargs=detector_plot_options,
     show_background=False,
-    source_only=True
+    source_only=True,
 );
 ```
 
@@ -166,11 +176,14 @@ jl_eac = JointLikelihood(model_eac, data_list)
 jl_eac.fit();
 ```
 
-Now we have a much better fit to all data sets
+Now we have a much better fit to all datasets. Reuse the detector options and
+set `step=False` at the top level to draw all the models as lines.
 
 ```python tags=["nbsphinx-thumbnail"]
 display_spectrum_model_counts(
-    jl_eac, step=False, min_rate=[0.01, 10.0, 10.0], data_colors=["grey", "k", "k"]
+    jl_eac,
+    step=False,
+    dataset_kwargs=detector_plot_options,
 );
 ```
 

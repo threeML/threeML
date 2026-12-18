@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import collections
 import datetime
 import functools
@@ -6,10 +8,8 @@ import logging
 import math
 import os
 import warnings
-from builtins import map, range, str
 from importlib.util import find_spec
 from pathlib import Path
-from typing import Dict, List, Optional
 
 import astromodels
 import astropy.units as u
@@ -94,7 +94,7 @@ class SEQUENCE(FITSExtension):
 
     _HEADER_KEYWORDS = [
         ("EXTNAME", "SEQUENCE", "Extension name"),
-        ("ORIGIN", "3ML", "Multi-Mission Max. Likelihood v. %s" % __version__),
+        ("ORIGIN", "3ML", f"Multi-Mission Max. Likelihood v. {__version__}"),
         ("SEQ_TYPE", None, "Description of sequence type"),
     ]
 
@@ -129,10 +129,7 @@ class ANALYSIS_RESULTS_HDF:
 
             # Check that the covariance matrix has the right shape
 
-            if not covariance_matrix.shape == (
-                n_parameters,
-                n_parameters,
-            ):
+            if covariance_matrix.shape != (n_parameters, n_parameters):
                 log.error(
                     "Matrix has the wrong shape. Should be %i x %i, got %i x %i"
                     % (
@@ -173,7 +170,7 @@ class ANALYSIS_RESULTS_HDF:
         # save the model to recursive dictionaries
 
         hdf_obj.attrs["created"] = datetime.datetime.now().isoformat()
-        hdf_obj.attrs["3mlver"] = "%s" % __version__
+        hdf_obj.attrs["3mlver"] = f"{__version__}"
 
         hdf_obj.attrs["RESUTYPE"] = analysis_results.analysis_type
 
@@ -288,7 +285,7 @@ class ANALYSIS_RESULTS(FITSExtension):
     _HEADER_KEYWORDS = [
         ("EXTNAME", "ANALYSIS_RESULTS", "Extension name"),
         ("MODEL", None, "A pseudo-yaml serialization of the model"),
-        ("ORIGIN", "3ML", "Multi-Mission Max. Likelihood v. %s" % __version__),
+        ("ORIGIN", "3ML", f"Multi-Mission Max. Likelihood v. {__version__}"),
         ("RESUTYPE", None, "Analysis producing results (MLE or Bayesian)"),
     ]
 
@@ -316,10 +313,7 @@ class ANALYSIS_RESULTS(FITSExtension):
 
             # Check that the covariance matrix has the right shape
 
-            if not covariance_matrix.shape == (
-                n_parameters,
-                n_parameters,
-            ):
+            if covariance_matrix.shape != (n_parameters, n_parameters):
                 log.error(
                     "Matrix has the wrong shape. Should be %i x %i, got %i x %i"
                     % (
@@ -454,7 +448,7 @@ class AnalysisResultsFITS(FITSFile):
         self._hdu_list[0].header.set(
             "ORIGIN",
             "3ML",
-            comment=("Multi-Mission Max. Likelihood v. %s" % __version__),
+            comment=(f"Multi-Mission Max. Likelihood v. {__version__}"),
         )
 
 
@@ -491,8 +485,8 @@ class _AnalysisResults:
         self._n_free_parameters = len(optimized_model.free_parameters)
 
         assert samples.shape[1] == self._n_free_parameters, (
-            "Number of free parameters (%s) and set of samples (%s) "
-            "do not agree." % (samples.shape[1], self._n_free_parameters)
+            f"Number of free parameters ({samples.shape[1]}) and set of samples "
+            f"({self._n_free_parameters}) do not agree."
         )
 
         # NOTE: we clone the model so that whatever happens outside or after, this copy
@@ -568,9 +562,9 @@ class _AnalysisResults:
         :return: a RandomVariates instance
         """
 
-        assert param_path in self._optimized_model.free_parameters, (
-            "Parameter %s is not a free parameters of the model" % param_path
-        )
+        assert (
+            param_path in self._optimized_model.free_parameters
+        ), f"Parameter {param_path} is not a free parameters of the model"
 
         param_index = list(self._free_parameters.keys()).index(param_path)
 
@@ -747,7 +741,7 @@ class _AnalysisResults:
 
         else:
             raise ValueError(
-                "error_type must be either 'equal tail' or 'hpd'. Got %s" % error_type
+                f"error_type must be either 'equal tail' or 'hpd'. Got {error_type}"
             )
 
         # Build the data frame
@@ -890,7 +884,7 @@ class _AnalysisResults:
             # Represent the unit as a string
             unit_rep = str(row["flux"].unit)
 
-            return pd.Series({"flux": "%s %s" % (rep, unit_rep)})
+            return pd.Series({"flux": f"{rep} {unit_rep}"})
 
         if mle_results is not None:
             # Format the errors and display the resulting data frame
@@ -1021,8 +1015,9 @@ class BayesianResults(_AnalysisResults):
 
     def corner_plot(
         self,
-        renamed_parameters: Optional[Dict] = None,
-        components: Optional[List] = None,
+        renamed_parameters: dict | None = None,
+        components: list | None = None,
+        inferred_parameters: dict | None = None,
         **kwargs,
     ):
         """Produce the corner plot showing the marginal distributions in one
@@ -1035,6 +1030,10 @@ class BayesianResults(_AnalysisResults):
             path of the parameter
         :param components: a python list of parameter paths to use in
             the corner plot
+        :param inferred_parameters: an optional dictionary that can be used to plot
+            inferred paramerts that can be caluclated out of the actually sampled ones.
+            key is the parameter name and the value needs to be a numpy array, with len
+            same as the other samples.
         :param kwargs: arguments to be passed to the corner function
         :return: a matplotlib.figure instance
         """
@@ -1061,48 +1060,51 @@ class BayesianResults(_AnalysisResults):
                         ]
                     )
                 except ValueError:
-                    raise ValueError("Parameter %s must be a free parameter" % name)
+                    raise ValueError(f"Parameter {name} must be a free parameter")
             samples = np.array(samples).T
 
         labels = []
-        # priors = []
 
-        for i, parameter_name in enumerate(components):
+        for parameter_name in components:
             short_name = parameter_name.split(".")[-1]
 
             labels.append(short_name)
 
             # If the user has provided custom names, use them
 
-            if renamed_parameters is not None:
+            if renamed_parameters is not None and parameter_name in renamed_parameters:
                 # Hopefully this doesn't break backward compatibility --
                 # parameter.path == keys in _free_parameters
-                if parameter_name in renamed_parameters:
-                    labels[-1] = renamed_parameters[parameter_name]
-
-            # priors.append(
-            #    self._optimized_model.parameters[parameter_name].prior)
+                labels[-1] = renamed_parameters[parameter_name]
 
         corner_style = threeML_config.bayesian.corner_style
 
         cmap = colormaps[corner_style.cmap.value]
 
-        try:
-            cmap.with_extremes(
-                under=corner_style.extremes,
-                over=corner_style.extremes,
-                bad=corner_style.extremes,
-            )
-            cmap.set_extremes(
-                under=corner_style.extremes,
-                over=corner_style.extremes,
-                bad=corner_style.extremes,
-            )
-        except Exception:
-            pass
+        cmap = cmap.with_extremes(
+            under=corner_style.extremes,
+            over=corner_style.extremes,
+            bad=corner_style.extremes,
+        )
 
         contourf_kwargs = dict(corner_style.contourf_kwargs)
         contourf_kwargs["cmap"] = cmap
+
+        if inferred_parameters is not None:
+            new_samples = np.empty(
+                (samples.shape[0], samples.shape[1] + len(inferred_parameters)),
+                dtype=np.float64,
+            )
+            new_samples[:, : samples.shape[1]] = samples
+            for c, (k, v) in enumerate(inferred_parameters.items()):
+                v = np.atleast_1d(v)
+                assert v.shape[0] == samples.shape[0], (
+                    f"{k} samples have shape {v.shape} but need to "
+                    f"have {samples.shape[0]}"
+                )
+                new_samples[:, samples.shape[1] + c] = v
+                labels.append(k)
+            samples = new_samples
 
         # default arguments
         default_args = {
@@ -1203,7 +1205,7 @@ class BayesianResults(_AnalysisResults):
         cc.add_chain(chainconsumer.Chain(samples=df, name="3ML", parameters=labels))
 
         if not cc_kwargs:
-            if "chain consumer style" in threeML_config["bayesian"].keys():
+            if "chain consumer style" in threeML_config["bayesian"]:
                 cc_kwargs = threeML_config["bayesian"]["chain consumer style"]
             else:
                 cc_kwargs = {}
@@ -1422,7 +1424,7 @@ class BayesianResults(_AnalysisResults):
 
         assert stepsize > 10, "Too few samples for this method to be effective"
 
-        log.info("Stepsize for sliding window is %s" % stepsize)
+        log.info(f"Stepsize for sliding window is {stepsize}")
 
         for j, parameter_name in enumerate(self._free_parameters.keys()):
             this_samples = self.samples[j, :]
@@ -1597,11 +1599,9 @@ class MLEResults(_AnalysisResults):
         expected_shape = (len(values), len(values))
 
         if covariance_matrix.shape != ():
-            assert (
-                covariance_matrix.shape == expected_shape
-            ), "Covariance matrix has wrong shape. " "Got %s, should be %s" % (
-                covariance_matrix.shape,
-                expected_shape,
+            assert covariance_matrix.shape == expected_shape, (
+                "Covariance matrix has wrong shape. "
+                f"Got {covariance_matrix.shape}, should be {expected_shape}"
             )
 
             if not np.all(np.isfinite(covariance_matrix)):
