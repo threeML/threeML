@@ -201,7 +201,7 @@ def test_deprecation(event_time_series):
     evt_list.__repr__()
 
 
-def test_read_gbm_cspec():
+def test_read_gbm_cspec(tmp_path):
     with within_directory(datasets_directory):
         data_dir = os.path.join("gbm", "bn080916009")
 
@@ -234,10 +234,10 @@ def test_read_gbm_cspec():
 
         assert speclike.background_spectrum.is_poisson
 
-        nai3.write_pha_from_binner("test_from_nai3", start=0, stop=2, overwrite=True)
+        nai3.write_pha_from_binner(tmp_path / "nai3", start=0, stop=2, overwrite=True)
 
 
-def test_read_gbm_tte():
+def test_read_gbm_tte(tmp_path):
     with within_directory(datasets_directory):
         data_dir = os.path.join("gbm", "bn080916009")
 
@@ -332,28 +332,21 @@ def test_read_gbm_tte():
 
         nai3.view_lightcurve(use_binner=True)
 
-        nai3.write_pha_from_binner(
-            "test_from_nai3", overwrite=True, force_rsp_write=True
-        )
+        outfile = tmp_path / "nai3"
+        nai3.write_pha_from_binner(outfile, overwrite=True, force_rsp_write=True)
 
-
-def test_reading_of_written_pha():
-    with within_directory(datasets_directory):
-        # check the number of items written
-
-        with fits.open("test_from_nai3.rsp") as f:
+        with fits.open(outfile.with_suffix(".rsp")) as f:
             # 2 ext + 5 rsp ext
             assert len(f) == 7
 
         # make sure we can read spectrum number
 
-        _ = OGIPLike("test", observation="test_from_nai3.pha", spectrum_number=1)
-        _ = OGIPLike("test", observation="test_from_nai3.pha", spectrum_number=2)
+        pha_file = outfile.with_suffix(".pha")
+        _ = OGIPLike("test", observation=pha_file, spectrum_number=1)
+        _ = OGIPLike("test", observation=pha_file, spectrum_number=2)
 
-        os.remove("test_from_nai3.pha")
 
-
-def test_read_lle():
+def test_read_lle(tmp_path):
     with within_directory(datasets_directory):
         data_dir = "lat"
 
@@ -381,14 +374,15 @@ def test_read_lle():
 
         old_tmin_list = lle._time_series.bkg_intervals
 
-        lle.save_background("temp_lle", overwrite=True)
+        background_file = tmp_path / "temp_lle.h5"
+        lle.save_background(background_file, overwrite=True)
 
         lle = TimeSeriesBuilder.from_lat_lle(
             "lle",
             os.path.join(data_dir, "gll_lle_bn080916009_v10.fit"),
             os.path.join(data_dir, "gll_pt_bn080916009_v10.fit"),
             rsp_file=os.path.join(data_dir, "gll_cspec_bn080916009_v10.rsp"),
-            restore_background="temp_lle.h5",
+            restore_background=background_file,
         )
 
         new_coefficients, new_errors = lle.get_background_parameters()

@@ -95,12 +95,9 @@ def merge_LAT_data(
 
     infile: Path = Path(destination_directory) / _filelist
 
-    infile_list = infile.open("w")
-
-    for ft1 in ft1s:
-        infile_list.write(str(ft1) + "\n")
-
-    infile_list.close()
+    with open(infile, "w") as infile_list:
+        for ft1 in ft1s:
+            infile_list.write(str(ft1) + "\n")
 
     from GtApp import GtApp
 
@@ -226,8 +223,7 @@ def download_LAT_data(
     # create output directory if it does not exists
     destination_directory = sanitize_filename(destination_directory, abspath=True)
 
-    if not destination_directory.exists():
-        destination_directory.mkdir(parents=True)
+    destination_directory.mkdir(parents=True, exist_ok=True)
 
     # This will complete automatically the form available at
     # http://fermi.gsfc.nasa.gov/cgi-bin/ssc/LAT/LATDataQuery.cgi
@@ -320,13 +316,6 @@ def download_LAT_data(
             prev_downloaded_ft2,
         )
 
-    # POST encoding
-
-    temporaryFileName = Path.cwd() / "__temp_query_result.html"
-    # Remove temp file if present
-    if temporaryFileName.exists():
-        temporaryFileName.unlink()
-
     try:
         with requests.Session() as session:
             retries = Retry(total=3, backoff_factor=0.1)
@@ -336,14 +325,9 @@ def download_LAT_data(
             response = session.post(url, data=query_parameters, timeout=10)
             response.raise_for_status()
 
-            # Save response to temp file (if you still want file behavior)
-            with open(temporaryFileName, "w", encoding="utf-8") as f:
-                f.write(response.text)
-
             html = response.text.strip()
 
     except requests.exceptions.Timeout:
-
         log.error(
             "Time out when connecting to the server. Check your internet connection, "
             f"or that the form at {url} is accessible, then retry"
@@ -358,10 +342,6 @@ def download_LAT_data(
         )
         raise RuntimeError()
 
-    finally:
-        # Clean up temp file if it was created
-        if temporaryFileName.exists():
-            temporaryFileName.unlink()
     # Extract data from the response
 
     parser = DivParser("sec-wrapper")
@@ -525,7 +505,6 @@ class LAT_dataset:
     def __init__(self):
         self.ft1 = None
         self.ft2 = None
-        pass
 
     def make_LAT_dataset(
         self,
@@ -539,7 +518,7 @@ class LAT_dataset:
         destination_directory: str = ".",
         Emin: float = 30.0,
         Emax: float = 1000000.0,
-    ):
+    ) -> None:
         self.trigger_time = trigger_time
         self.ra = ra
         self.dec = dec
@@ -614,7 +593,6 @@ class LAT_dataset:
         self.ft1 = new_ft1
         self.ft2 = new_ft2
         self.rspfile = eboundsFilename
-        pass
 
     def extract_events(
         self, roi, zmax, irf, thetamax=180.0, strategy="time", data_quality=True

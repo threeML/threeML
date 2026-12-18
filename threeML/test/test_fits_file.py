@@ -1,7 +1,6 @@
 import astropy.io.fits as fits
 import numpy as np
 import pytest
-from pathlib import Path
 
 from threeML.io.fits_file import FITSExtension, FITSFile
 
@@ -22,7 +21,7 @@ class DUMMYFITS(FITSFile):
         super(DUMMYFITS, self).__init__(fits_extensions=[dummy_extension])
 
 
-def test_fits_file():
+def test_fits_file(tmp_path):
     dtypes = [
         np.int16,
         np.int32,
@@ -47,21 +46,15 @@ def test_fits_file():
 
         assert np.all(dummy_fits["TEST"].data["TEST_VALUE"] == test_values)
 
-        file_name = Path.cwd() / f"test_fits{i}.fits"
+        file_name = tmp_path / f"test_fits{i}.fits"
 
         dummy_fits.writeto(file_name, overwrite=True)
 
         with pytest.raises(IOError):
             dummy_fits.writeto(file_name, overwrite=False)
 
-        read_dummy_fits = fits.open(file_name)
-
-        assert len(read_dummy_fits) == 2
-
-        assert read_dummy_fits.index_of("TEST") == 1
-
-        assert read_dummy_fits["TEST"].header["TFORM1"] == dtype_keys[i]
-
-        assert np.all(read_dummy_fits["TEST"].data["TEST_VALUE"] == test_values)
-
-        file_name.unlink()
+        with fits.open(file_name) as read_dummy_fits:
+            assert len(read_dummy_fits) == 2
+            assert read_dummy_fits.index_of("TEST") == 1
+            assert read_dummy_fits["TEST"].header["TFORM1"] == dtype_keys[i]
+            assert np.all(read_dummy_fits["TEST"].data["TEST_VALUE"] == test_values)

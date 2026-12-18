@@ -44,7 +44,6 @@ def get_path_of_log_dir() -> Path:
     """Get the path to the logging directory."""
 
     log_path: Path = Path(threeML_config.logging.path).expanduser()
-
     log_path.mkdir(parents=True, exist_ok=True)
 
     return log_path

@@ -1,6 +1,6 @@
-import signal
-import subprocess
-import time
+import json
+import os
+from contextlib import nullcontext
 from pathlib import Path
 
 import numba as nb
@@ -30,34 +30,24 @@ from threeML.utils.photometry import (
     PhotometericObservation,
     get_photometric_filter_library,
 )
+from threeML.utils.data_download.Fermi_LAT.download_LAT_data import download_LAT_data
 
 np.random.seed(12345)
 
-# Set up an ipyparallel cluster for the tests to use
 
-
-@pytest.fixture(scope="session", autouse=True)
-def setup_ipcluster():
-    ipycluster_process = subprocess.Popen(["ipcluster", "start", "-n", "2"])
-
-    time.sleep(10.0)
-
-    yield ipycluster_process
-
-    # Shut down via Client API first so engines exit cleanly (avoids SIGTERM
-    # and "Event loop stopped before Future completed" / zombie messages in logs)
+@pytest.fixture
+def ipcluster_profile(tmp_path, monkeypatch):
+    ipyparallel = pytest.importorskip("ipyparallel")
+    monkeypatch.setenv("IPYTHONDIR", str(tmp_path))
+    profile = "threeml-test"
+    cluster = ipyparallel.Cluster(profile=profile, cluster_id="", n=2)
     try:
-        from ipyparallel import Client
-
-        client = Client()
-        client.shutdown(hub=True, block=True)
-    except Exception:
-        pass  # cluster may already be down or unavailable
-    if ipycluster_process.poll() is None:
-        ipycluster_process.send_signal(signal.SIGINT)
-        time.sleep(10.0)
-        if ipycluster_process.poll() is None:
-            ipycluster_process.kill()
+        cluster.start_cluster_sync()
+        with cluster.connect_client_sync() as client:
+            client.wait_for_engines(2, timeout=60)
+        yield profile
+    finally:
+        cluster.stop_cluster_sync()
 
 
 # This is run automatically before *every* test (autouse=True)
@@ -414,25 +404,19 @@ def xy_completed_bayesian_analysis(xy_fitted_joint_likelihood):
 
 
 @pytest.fixture(scope="function")
-def test_directory():
-    test_directory = Path("dummy_dir")
-
-    test_directory.mkdir(parents=True, exist_ok=True)
-
-    yield test_directory
-
-    test_directory.rmdir()
+def test_directory(tmp_path):
+    test_directory = tmp_path / "dummy_dir"
+    test_directory.mkdir()
+    return test_directory
 
 
 @pytest.fixture(scope="function")
-def test_file():
-    test_file = Path("dummy_file")
+def test_file(tmp_path):
+    test_file = tmp_path / "dummy_file"
 
     test_file.touch(exist_ok=True)
 
     yield test_file
-
-    test_file.unlink()
 
 
 @pytest.fixture(scope="session")
@@ -443,7 +427,7 @@ def threeML_filter_library():
 
 
 @pytest.fixture(scope="session")
-def photo_obs():
+def photo_obs(tmp_path_factory):
     photo_obs = PhotometericObservation.from_kwargs(
         g=(19.92, 0.1),
         r=(19.75, 0.1),
@@ -454,15 +438,9 @@ def photo_obs():
         K=(19.07, 0.1),
     )
 
-    fn = Path("grond_observation.h5")
-
-    photo_obs.to_hdf5(fn, overwrite=True)
-
-    restored = PhotometericObservation.from_hdf5(fn)
-
-    yield restored
-
-    fn.unlink()
+    filename = tmp_path_factory.mktemp("photometry") / "grond_observation.h5"
+    photo_obs.to_hdf5(filename, overwrite=True)
+    return PhotometericObservation.from_hdf5(filename)
 
 
 @pytest.fixture(scope="function")
@@ -544,3 +522,53 @@ def event_observation_split():
     obs = EventObservation(events, exposure=12, start=[0.0, 30.0], stop=[2.0, 40.0])
 
     yield obs
+
+
+@pytest.fixture
+def fermi_workdir(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("FERMIPY_WORKDIR", str(tmp_path))
+    if "PFILES" in os.environ:
+        # Keep the system parameter-file search path, but use local copies.
+        system_pfiles = os.environ["PFILES"].rsplit(";", 1)[-1]
+        pfiles = tmp_path / "pfiles"
+        pfiles.mkdir()
+        monkeypatch.setenv("PFILES", f"{pfiles};{system_pfiles}")
+    return tmp_path
+
+
+@pytest.fixture
+def lat_cat_config(tmp_path_factory, request, fermi_workdir):
+    ra = 83.6367
+    dec = 22.0149
+    run_directory = tmp_path_factory.getbasetemp()
+    worker = hasattr(request.config, "workerinput")
+    if worker:
+        from filelock import FileLock
+
+        # xdist gives every worker its own basetemp under the same run directory.
+        run_directory = run_directory.parent
+        lock = FileLock(str(run_directory / "crab-data.lock"))
+    else:
+        lock = nullcontext()
+
+    manifest = run_directory / "crab-data.json"
+    with lock:
+        if manifest.is_file():
+            evfile, scfile = map(Path, json.loads(manifest.read_text(encoding="utf-8")))
+        else:
+            evfile, scfile = download_LAT_data(
+                ra,
+                dec,
+                20.0,
+                "2010-01-01 00:00:00",
+                "2010-01-08 00:00:00",
+                time_type="Gregorian",
+                destination_directory=run_directory / "crab-data",
+            )
+            staged_manifest = manifest.with_suffix(".tmp")
+            staged_manifest.write_text(
+                json.dumps([str(evfile), str(scfile)]), encoding="utf-8"
+            )
+            staged_manifest.replace(manifest)
+    return evfile, scfile, ra, dec

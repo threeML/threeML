@@ -1218,9 +1218,11 @@ class JointLikelihood(object):
 
         # Define the color palette
         palette = colormaps[threeML_config["mle"]["contour_cmap"].value]  # cm.Pastel1
-        palette.set_over(threeML_config["mle"]["contour_background"])
-        palette.set_under(threeML_config["mle"]["contour_background"])
-        palette.set_bad(threeML_config["mle"]["contour_background"])
+        palette.with_extremes(
+            over=threeML_config["mle"]["contour_background"],
+            under=threeML_config["mle"]["contour_background"],
+            bad=threeML_config["mle"]["contour_background"],
+        )
 
         fig = plt.figure()
         sub = fig.add_subplot(111)

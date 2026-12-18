@@ -18,8 +18,7 @@ def get_path_of_user_config() -> Path:
     else:
         config_path: Path = Path().home() / ".config" / "threeML"
 
-    if not config_path.exists():
-        config_path.mkdir(parents=True)
+    config_path.mkdir(parents=True, exist_ok=True)
 
     return config_path
 

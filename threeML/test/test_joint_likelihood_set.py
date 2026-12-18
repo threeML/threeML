@@ -38,7 +38,7 @@ def test_joint_likelihood_set(data_list_bn090217206_nai6):
 
 
 @skip_if_ROOT_is_available
-def test_joint_likelihood_set_parallel(data_list_bn090217206_nai6):
+def test_joint_likelihood_set_parallel(data_list_bn090217206_nai6, ipcluster_profile):
     def get_data(id):
         return data_list_bn090217206_nai6
 
@@ -46,7 +46,7 @@ def test_joint_likelihood_set_parallel(data_list_bn090217206_nai6):
         data_getter=get_data, model_getter=get_model, n_iterations=10
     )
 
-    with parallel_computation(start_cluster=False):
+    with parallel_computation(profile=ipcluster_profile, start_cluster=False):
         res = jlset.go(compute_covariance=False)
 
     print(res)

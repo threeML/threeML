@@ -1,5 +1,3 @@
-import os
-
 import numpy as np
 from astromodels import Model, PointSource
 from astromodels.functions import Gaussian, Line
@@ -355,7 +353,7 @@ def test_XYLike_dataframe():
     assert xy.is_poisson
 
 
-def test_XYLike_txt():
+def test_XYLike_txt(tmp_path):
     yerr = np.array(gauss_sigma)
     y = np.array(gauss_signal)
 
@@ -363,7 +361,7 @@ def test_XYLike_txt():
 
     xy = XYLike("test", x, y, yerr)
 
-    fname = "test_txt.txt"
+    fname = tmp_path / "test_txt.txt"
 
     xy.to_txt(fname)
 
@@ -377,7 +375,7 @@ def test_XYLike_txt():
 
     xy = XYLike("test", x, y, poisson_data=True)
 
-    fname = "test_txt_poisson.txt"
+    fname = tmp_path / "test_txt_poisson.txt"
 
     xy.to_txt(fname)
 
@@ -388,8 +386,6 @@ def test_XYLike_txt():
     assert new_xy.is_poisson
 
     # Remove files
-    os.remove("test_txt.txt")
-    os.remove("test_txt_poisson.txt")
 
 
 def test_xy_plot():

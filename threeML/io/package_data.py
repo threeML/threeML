@@ -49,8 +49,7 @@ def get_path_of_user_dir() -> Path:
     """
     user_dir: Path = Path().home() / ".threeML"
 
-    if not user_dir.exists():
-        user_dir.mkdir()
+    user_dir.mkdir(exist_ok=True)
 
     return user_dir
 
