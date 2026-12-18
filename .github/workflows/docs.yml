@@ -388,7 +388,7 @@ jobs:
   upload_notebooks:
     needs: [fast_notebooks, fermi_notebooks, hal_notebooks, xspec_notebooks, multinest_notebooks,api_doc]
     name: "Upload notebooks and trigger RTD"
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     
     steps:
       - name: Checkout
@@ -478,7 +478,7 @@ jobs:
 
   api_doc:
     name: "Create the API stubs"
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
         with:
@@ -486,7 +486,7 @@ jobs:
           fetch-depth: 0 # otherwise, you will failed to push refs to dest repo
 
       - name: Set up Python
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@v7
         with:
           python-version: 3.12
 
@@ -500,8 +500,6 @@ jobs:
 
           #python setup.py develop
           pip3 install -e .
-
-          brew install sphinx-doc pandoc
 
           pip3 install mock 
           pip3 install sphinx-rtd-dark-mode
@@ -526,7 +524,7 @@ jobs:
 
   build_docs:
     name: "Build the Documentation"
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     needs: [upload_notebooks, api_doc]
     steps:
 
@@ -536,7 +534,7 @@ jobs:
           fetch-depth: 0 # otherwise, you will failed to push refs to dest repo
 
       - name: Set up Python
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@v7
         with:
           python-version: 3.12
 
@@ -547,7 +545,8 @@ jobs:
           pip3 install wheel pkgconfig
           pip3 install blosc2 h5py
 
-          brew install sphinx-doc pandoc
+          sudo apt-get update
+          sudo apt-get install -y pandoc
 
           pip3 install -U sphinx
           pip3 install mock 
