@@ -229,7 +229,7 @@ def test_spectrum_clone():
     obs_spectrum.clone()
 
 
-def test_dispersion_spectrum_constructor(loaded_response):
+def test_dispersion_spectrum_constructor(loaded_response, tmp_path):
     rsp = loaded_response
 
     pl = Powerlaw()
@@ -251,13 +251,10 @@ def test_dispersion_spectrum_constructor(loaded_response):
     specLike.set_model(model)
     specLike.get_model()
 
-    specLike.write_pha("test_from_dispersion", overwrite=True)
+    specLike.write_pha(tmp_path / "test_from_dispersion", overwrite=True)
 
-    assert os.path.exists("test_from_dispersion.pha")
-    assert os.path.exists("test_from_dispersion_bak.pha")
-
-    os.remove("test_from_dispersion.pha")
-    os.remove("test_from_dispersion_bak.pha")
+    assert (tmp_path / "test_from_dispersion.pha").exists()
+    assert (tmp_path / "test_from_dispersion_bak.pha").exists()
 
 
 def test_dispersion_spectrum_addition_poisson(loaded_response):

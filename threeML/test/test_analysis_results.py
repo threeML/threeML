@@ -1,4 +1,3 @@
-import os
 from builtins import zip
 from importlib.util import find_spec
 
@@ -20,7 +19,6 @@ from threeML.analysis_results import (
     load_analysis_results,
     load_analysis_results_hdf,
 )
-from pathlib import Path
 
 _cache = {}
 
@@ -112,20 +110,18 @@ def _results_are_same(res1, res2, bayes=False):
     assert np.allclose(s1.values, s2.values)
 
 
-def test_analysis_results_input_output(xy_fitted_joint_likelihood):
+def test_analysis_results_input_output(xy_fitted_joint_likelihood, tmp_path):
     jl, _, _ = xy_fitted_joint_likelihood  # type: JointLikelihood, None, None
 
     jl.restore_best_fit()
 
     ar = jl.results  # type: MLEResults
 
-    temp_file = "__test_mle.fits"
+    temp_file = tmp_path / "__test_mle.fits"
 
     ar.write_to(temp_file, overwrite=True)
 
     ar_reloaded = load_analysis_results(temp_file)
-
-    os.remove(temp_file)
 
     _results_are_same(ar, ar_reloaded)
 
@@ -145,7 +141,7 @@ def test_analysis_results_input_output_hdf(xy_fitted_joint_likelihood, tmp_path)
     _results_are_same(ar, ar_reloaded)
 
 
-def test_analysis_set_input_output(xy_fitted_joint_likelihood):
+def test_analysis_set_input_output(xy_fitted_joint_likelihood, tmp_path):
     # Collect twice the same analysis results just to see if we can
     # save them in a file as set of results
 
@@ -161,13 +157,12 @@ def test_analysis_set_input_output(xy_fitted_joint_likelihood):
 
     analysis_set.set_bins("testing", [-1, 1], [3, 5], unit="s")
 
-    temp_file = Path.cwd() / "_analysis_set_test"
+    temp_file = tmp_path / "_analysis_set_test"
 
     analysis_set.write_to(temp_file, overwrite=True)
 
     analysis_set_reloaded = load_analysis_results(temp_file)
 
-    temp_file.unlink()
     # Test they are the same
     assert len(analysis_set_reloaded) == len(analysis_set)
 
@@ -175,7 +170,7 @@ def test_analysis_set_input_output(xy_fitted_joint_likelihood):
         _results_are_same(res1, res2)
 
 
-def test_conversion_fits2hdf(xy_fitted_joint_likelihood):
+def test_conversion_fits2hdf(xy_fitted_joint_likelihood, tmp_path):
     jl, _, _ = xy_fitted_joint_likelihood  # type: JointLikelihood, None, None
 
     jl.restore_best_fit()
@@ -188,8 +183,8 @@ def test_conversion_fits2hdf(xy_fitted_joint_likelihood):
 
     analysis_set.set_bins("testing", [-1, 1], [3, 5], unit="s")
 
-    temp_file = Path.cwd() / "_analysis_set_test.fits"
-    temp_file_hdf5 = Path.cwd() / "_analysis_set_test.h5"
+    temp_file = tmp_path / "_analysis_set_test.fits"
+    temp_file_hdf5 = temp_file.with_suffix(".h5")
 
     analysis_set.write_to(temp_file, overwrite=True)
 
@@ -202,11 +197,9 @@ def test_conversion_fits2hdf(xy_fitted_joint_likelihood):
 
     for res1, res2 in zip(analysis_set, analysis_set_reloaded):
         _results_are_same(res1, res2)
-    temp_file.unlink()
-    temp_file_hdf5.unlink()
 
 
-def test_analysis_set_input_output_hdf(xy_fitted_joint_likelihood):
+def test_analysis_set_input_output_hdf(xy_fitted_joint_likelihood, tmp_path):
     # Collect twice the same analysis results just to see if we can
     # save them in a file as set of results
 
@@ -222,7 +215,7 @@ def test_analysis_set_input_output_hdf(xy_fitted_joint_likelihood):
 
     analysis_set.set_bins("testing", [-1, 1], [3, 5], unit="s")
 
-    temp_file = Path.cwd() / "_analysis_set_test_hdf"
+    temp_file = tmp_path / "_analysis_set_test_hdf"
 
     analysis_set.write_to(temp_file, overwrite=True, as_hdf=True)
 
@@ -233,7 +226,6 @@ def test_analysis_set_input_output_hdf(xy_fitted_joint_likelihood):
 
     for res1, res2 in zip(analysis_set, analysis_set_reloaded):
         _results_are_same(res1, res2)
-    temp_file.unlink()
 
 
 def test_error_propagation(xy_fitted_joint_likelihood):

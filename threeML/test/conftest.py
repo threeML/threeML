@@ -415,14 +415,10 @@ def xy_completed_bayesian_analysis(xy_fitted_joint_likelihood):
 
 
 @pytest.fixture(scope="function")
-def test_directory():
-    test_directory = Path("dummy_dir")
-
-    test_directory.mkdir(parents=True, exist_ok=True)
-
-    yield test_directory
-
-    test_directory.rmdir()
+def test_directory(tmp_path):
+    test_directory = tmp_path / "dummy_dir"
+    test_directory.mkdir()
+    return test_directory
 
 
 @pytest.fixture(scope="function")
@@ -442,7 +438,7 @@ def threeML_filter_library():
 
 
 @pytest.fixture(scope="session")
-def photo_obs():
+def photo_obs(tmp_path_factory):
     photo_obs = PhotometericObservation.from_kwargs(
         g=(19.92, 0.1),
         r=(19.75, 0.1),
@@ -453,7 +449,9 @@ def photo_obs():
         K=(19.07, 0.1),
     )
 
-    yield photo_obs
+    filename = tmp_path_factory.mktemp("photometry") / "grond_observation.h5"
+    photo_obs.to_hdf5(filename, overwrite=True)
+    return PhotometericObservation.from_hdf5(filename)
 
 
 @pytest.fixture(scope="function")

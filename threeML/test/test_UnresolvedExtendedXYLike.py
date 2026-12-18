@@ -1,5 +1,3 @@
-import os
-
 import numpy as np
 from astromodels import ExtendedSource, Model, PointSource
 from astromodels.functions import Gaussian, Line
@@ -360,7 +358,7 @@ def test_UnresolvedExtendedXYLike_dataframe():
     assert xy.is_poisson
 
 
-def test_UnresolvedExtendedXYLike_txt():
+def test_UnresolvedExtendedXYLike_txt(tmp_path):
     yerr = np.array(gauss_sigma)
     y = np.array(gauss_signal)
 
@@ -368,7 +366,7 @@ def test_UnresolvedExtendedXYLike_txt():
 
     xy = UnresolvedExtendedXYLike("test", x, y, yerr)
 
-    fname = "test_txt.txt"
+    fname = tmp_path / "test_txt.txt"
 
     xy.to_txt(fname)
 
@@ -382,7 +380,7 @@ def test_UnresolvedExtendedXYLike_txt():
 
     xy = UnresolvedExtendedXYLike("test", x, y, poisson_data=True)
 
-    fname = "test_txt_poisson.txt"
+    fname = tmp_path / "test_txt_poisson.txt"
 
     xy.to_txt(fname)
 
@@ -393,8 +391,6 @@ def test_UnresolvedExtendedXYLike_txt():
     assert new_xy.is_poisson
 
     # Remove files
-    os.remove("test_txt.txt")
-    os.remove("test_txt_poisson.txt")
 
 
 def test_UnresolvedExtendedxy_plot():

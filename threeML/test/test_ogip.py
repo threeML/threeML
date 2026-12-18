@@ -1,4 +1,5 @@
 import os
+import shutil
 from builtins import object, range
 
 import numpy as np
@@ -498,8 +499,16 @@ def test_swift_gbm():
         _ = display_spectrum_model_counts(jl, step=False)
 
 
-def test_pha_write():
-    with within_directory(__example_dir):
+@pytest.fixture
+def ogip_write_directory(tmp_path):
+    # The input PHA references the background and response by relative filename.
+    for filename in ("test.pha", "test_bak.pha", "glg_cspec_n3_bn080916009_v07.rsp"):
+        shutil.copyfile(__example_dir / filename, tmp_path / filename)
+    return tmp_path
+
+
+def test_pha_write(ogip_write_directory):
+    with within_directory(ogip_write_directory):
         ogip = OGIPLike("test_ogip", observation="test.pha{1}")
 
         ogip.write_pha("test_write", overwrite=True)
@@ -519,12 +528,12 @@ def test_pha_write():
         assert pha_info["pha"].n_channels == len(pha_info["pha"].rates)
 
 
-def test_pha_write_no_bkg():
-    with within_directory(__example_dir):
+def test_pha_write_no_bkg(ogip_write_directory):
+    with within_directory(ogip_write_directory):
         # custom remove background
-        f = fits.open("test.pha")
-        f["SPECTRUM"].data["BACKFILE"] = "NONE"
-        f.writeto("test_pha_nobkg.pha", overwrite=True)
+        with fits.open("test.pha") as f:
+            f["SPECTRUM"].data["BACKFILE"] = "NONE"
+            f.writeto("test_pha_nobkg.pha", overwrite=True)
 
         ogip = OGIPLike("test_ogip", observation="test_pha_nobkg.pha{1}")
 
@@ -537,8 +546,8 @@ def test_pha_write_no_bkg():
         for key in ["pha"]:
             assert isinstance(pha_info[key], PHASpectrum)
 
-        f = fits.open("test_write_nobkg.pha")
-        assert f["SPECTRUM"].data["BACKFILE"][0] == "NONE"
+        with fits.open("test_write_nobkg.pha") as f:
+            assert f["SPECTRUM"].data["BACKFILE"][0] == "NONE"
 
         assert pha_info["pha"].background_file is None
         assert pha_info["pha"].ancillary_file is None

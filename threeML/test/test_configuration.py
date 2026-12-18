@@ -1,6 +1,3 @@
-from pathlib import Path
-import os
-
 import pytest
 import yaml
 from omegaconf import OmegaConf
@@ -12,10 +9,10 @@ from threeML.config import (
     update_config_with_user_configs,
 )
 from threeML.config.config_structure import Config
-from threeML.config.config import get_path_of_user_config
 
 
-def test_default_configuration():
+def test_default_configuration(tmp_path, monkeypatch):
+    monkeypatch.setenv("THREEML_CONFIG", str(tmp_path))
     # We just need to instance the Config class, as it contains in itself the check for
     # a valid default configuration file (it will raise an exception if the file is not
     # valid)
@@ -31,8 +28,6 @@ def test_default_configuration():
 
     _file_name = "_tmp_config.yml"
 
-    path = get_path_of_user_config() / _file_name
-
     get_current_configuration_copy(_file_name, overwrite=False)
 
     with pytest.raises(RuntimeError):
@@ -40,35 +35,24 @@ def test_default_configuration():
 
     get_current_configuration_copy(_file_name, overwrite=True)
 
-    path.unlink()
+    assert (tmp_path / _file_name).is_file()
 
 
-def test_user_configuration(tmp_path):
-    original_config_path = os.environ.get("THREEML_CONFIG")
-    os.environ["THREEML_CONFIG"] = str(tmp_path)
-    try:
+def test_user_configuration(tmp_path, monkeypatch):
+    monkeypatch.setenv("THREEML_CONFIG", str(tmp_path))
+    configs = [
+        {"logging": {"usr": False, "startup_warnings": False}},
+        {"parallel": {"profile_name": "test"}},
+    ]
 
-        dummy_config = OmegaConf.structured(Config)
+    for i, config in enumerate(configs):
+        with (tmp_path / f"conf_{i}.yml").open("w") as stream:
+            yaml.safe_dump(config, stream)
 
-        configs = [
-            {"logging": {"usr": "off", "startup_warnings": "off"}},
-            {"parallel": {"profile_name": "test"}},
-        ]
-
-        for i, c in enumerate(configs):
-            path = tmp_path / f"conf_{i}.yml"
-
-            with path.open("w") as f:
-                yaml.dump(stream=f, data=c, Dumper=yaml.SafeDumper)
-
-        dummy_config = update_config_with_user_configs(dummy_config)
-    except Exception as e:
-        raise e
-    finally:
-        original_config_path = (
-            "" if original_config_path is None else original_config_path
-        )
-        os.environ["THREEML_CONFIG"] = original_config_path
+    with pytest.warns(UserWarning, match="logging.startup_warnings"):
+        config = update_config_with_user_configs(OmegaConf.structured(Config))
+    assert config.logging.usr is False
+    assert config.parallel.profile_name == "test"
 
 
 def test_frozen_config():
