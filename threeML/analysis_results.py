@@ -1081,7 +1081,7 @@ class BayesianResults(_AnalysisResults):
 
         cmap = colormaps[corner_style.cmap.value]
 
-        cmap.with_extremes(
+        cmap = cmap.with_extremes(
             under=corner_style.extremes,
             over=corner_style.extremes,
             bad=corner_style.extremes,
