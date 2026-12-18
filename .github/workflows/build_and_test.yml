@@ -51,31 +51,44 @@ jobs:
               uses: actions/setup-python@v7
               with:
                   python-version: ${{ matrix.python-version }}
+            - name: Install prebuilt LLVM for macOS Intel
+              if: matrix.os == 'macos-15-intel'
+              id: llvm
+              uses: mamba-org/setup-micromamba@v3
+              with:
+                  environment-name: llvm-build
+                  init-shell: none
+                  create-args: >-
+                      --override-channels -c conda-forge
+                      llvmdev=22.1.8
+                      cmake<4
+                      zlib
+                      zstd
             - name: Install dependencies
+              env:
+                  LLVM_PREFIX: ${{ steps.llvm.outputs.environment-path }}
+                  ISDEV: ${{ github.ref == 'refs/heads/dev' || github.base_ref == 'dev' || github.head_ref == 'dev' }}
               run: |
 
-                  if [[ ${{ matrix.os }} == "macos-15-intel" ]]; then
-                    brew install llvm
-                    echo 'export PATH="/usr/local/opt/llvm/bin:$PATH"' >> /Users/runner/.bash_profile
-                    export LDFLAGS="-L/usr/local/opt/llvm/lib"
-                    export CPPFLAGS="-I/usr/local/opt/llvm/include"
-                    export CMAKE_PREFIX_PATH="/usr/local/opt/llvm"
-                  fi
-
                   python -m pip install --upgrade pip wheel setuptools numpy
+                  pip install --upgrade flake8 coverage pytest-cov 
+                  pip install ultranest autoemcee zeus-mcmc
 
-                  pip install astromodels
+                  if [[ "${{ matrix.os }}" == "macos-15-intel" ]]; then
+                    : "${LLVM_PREFIX:?Missing LLVM build environment}"
+                    export PATH="$LLVM_PREFIX/bin:$PATH"
+                    export CMAKE_PREFIX_PATH="$LLVM_PREFIX"
+                    # llvmlite 0.50 builds against LLVM 22; newer releases may require a different major.
+                    python -m pip install astromodels "llvmlite==0.50.0" "numba==0.68.1"
+                  else
+                    python -m pip install astromodels
+                  fi
 
                   if [[ "${ISDEV}" == "true" ]]; then
                     pip install --upgrade --pre --no-deps astromodels
                   fi
-                  
-                  pip install --upgrade flake8 coverage pytest-cov 
-                  pip install ultranest autoemcee zeus-mcmc
 
                   pip install -e .
-              env:
-                  ISDEV: ${{ github.ref == 'refs/heads/dev' || github.base_ref == 'dev' || github.head_ref == 'dev' }}
             - name: Lint with flake8
               run: |
                   flake8 . --count --show-source --statistics
@@ -105,25 +118,39 @@ jobs:
             - name: Checkout
               uses: actions/checkout@v6
             - name: Set up Python ${{ matrix.python-version }}
-              uses: actions/setup-python@v6
+              uses: actions/setup-python@v7
               with:
                   python-version: ${{ matrix.python-version }}
+            - name: Install prebuilt LLVM for macOS Intel
+              if: matrix.os == 'macos-15-intel'
+              id: llvm
+              uses: mamba-org/setup-micromamba@v3
+              with:
+                  environment-name: llvm-build
+                  init-shell: none
+                  create-args: >-
+                      --override-channels -c conda-forge
+                      llvmdev=22.1.8
+                      cmake<4
+                      zlib
+                      zstd
             - name: Install dependencies
+              env:
+                  LLVM_PREFIX: ${{ steps.llvm.outputs.environment-path }}
               run: |
-
-                  if [[ ${{ matrix.os }} == "macos-15-intel" ]]; then
-                    brew install llvm
-                    echo 'export PATH="/usr/local/opt/llvm/bin:$PATH"' >> /Users/runner/.bash_profile
-                    export LDFLAGS="-L/usr/local/opt/llvm/lib"
-                    export CPPFLAGS="-I/usr/local/opt/llvm/include"
-                    export CMAKE_PREFIX_PATH="/usr/local/opt/llvm"
-                  fi
-
                   python -m pip install --upgrade pip wheel
+                  pip install --upgrade flake8 coverage pytest-cov 
 
                   # install astromodels dev directly without cloning
-                  pip install git+https://github.com/threeML/astromodels.git@dev
-                  pip install --upgrade flake8 coverage pytest-cov 
+                  if [[ "${{ matrix.os }}" == "macos-15-intel" ]]; then
+                    : "${LLVM_PREFIX:?Missing LLVM build environment}"
+                    export PATH="$LLVM_PREFIX/bin:$PATH"
+                    export CMAKE_PREFIX_PATH="$LLVM_PREFIX"
+                    # llvmlite 0.50 builds against LLVM 22; newer releases may require a different major.
+                    python -m pip install git+https://github.com/threeML/astromodels.git@dev "llvmlite==0.50.0" "numba==0.68.1"
+                  else
+                    python -m pip install astromodels
+                  fi
 
                   pip install -e .
             - name: Lint with flake8
