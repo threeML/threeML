@@ -96,7 +96,7 @@ def within_directory(directory):
 
     assert path.is_dir(), f"path {path} does not exist!"
 
-    current_dir: Path = Path(".")
+    current_dir = Path.cwd()
 
     os.chdir(path)
     try:
