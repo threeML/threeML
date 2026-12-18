@@ -1,6 +1,3 @@
-import signal
-import subprocess
-import time
 from pathlib import Path
 
 import numba as nb
@@ -34,31 +31,19 @@ from threeML.utils.data_download.Fermi_LAT.download_LAT_data import download_LAT
 
 np.random.seed(12345)
 
-# Set up an ipyparallel cluster for the tests to use
-
-
-@pytest.fixture(scope="session", autouse=True)
-def setup_ipcluster():
-    ipycluster_process = subprocess.Popen(["ipcluster", "start", "-n", "2"])
-
-    time.sleep(2.0)
-
-    yield ipycluster_process
-
-    # Shut down via Client API first so engines exit cleanly (avoids SIGTERM
-    # and "Event loop stopped before Future completed" / zombie messages in logs)
+@pytest.fixture
+def ipcluster_profile(tmp_path, monkeypatch):
+    ipyparallel = pytest.importorskip("ipyparallel")
+    monkeypatch.setenv("IPYTHONDIR", str(tmp_path))
+    profile = "threeml-test"
+    cluster = ipyparallel.Cluster(profile=profile, cluster_id="", n=2)
     try:
-        from ipyparallel import Client
-
-        client = Client()
-        client.shutdown(hub=True, block=True)
-    except Exception:
-        pass  # cluster may already be down or unavailable
-    if ipycluster_process.poll() is None:
-        ipycluster_process.send_signal(signal.SIGINT)
-        time.sleep(10.0)
-        if ipycluster_process.poll() is None:
-            ipycluster_process.kill()
+        cluster.start_cluster_sync()
+        with cluster.connect_client_sync() as client:
+            client.wait_for_engines(2, timeout=60)
+        yield profile
+    finally:
+        cluster.stop_cluster_sync()
 
 
 # This is run automatically before *every* test (autouse=True)
