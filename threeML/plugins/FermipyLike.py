@@ -198,14 +198,15 @@ def _get_fermipy_instance(configuration, likelihood_model):
             this_source["SpatialModel"] = "RadialDisk"
             this_source["ra"] = theShape.lon0.value
             this_source["dec"] = theShape.lat0.value
-            this_source["SpatialWidth"] = theShape.radius.value
+            # fermipy is expecting the  68% containment radius
+            this_source["SpatialWidth"] = 0.8246211251235321 * theShape.radius.value
 
         elif theShape.name == "Gaussian_on_sphere":
             this_source["SpatialModel"] = "RadialGaussian"
             this_source["ra"] = theShape.lon0.value
             this_source["dec"] = theShape.lat0.value
-            # fermipy/fermi tools expect 68% containment radius = 1.36 sigma
-            this_source["SpatialWidth"] = 1.36 * theShape.sigma.value
+            # fermipy/fermi tools expect 68% containment radius
+            this_source["SpatialWidth"] = 1.5095921854516636 * theShape.sigma.value
 
         elif theShape.name == "SpatialTemplate_2D":
             try:
